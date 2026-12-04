@@ -32,6 +32,7 @@
     .chip.on { background: #000; color: #fff; border-color: #000; }
     .pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; background: #f3f4f6; color: #111827; line-height: 1.5; }
     .pill.me { background: #000; color: #fff; }
+    .pill.vrij { background: #fff; color: #6b7280; box-shadow: inset 0 0 0 1px #e5e7eb; }
     .slot-sep { display: flex; align-items: center; gap: 8px; margin: 6px 4px 2px; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #9ca3af; }
     .slot-sep::before, .slot-sep::after { content: ''; flex: 1; border-top: 1px dashed #d1d5db; }
     .slot-sep + .slot { border-top: 0; }
@@ -487,18 +488,23 @@ function dayCard(d, td) {
   var st = dayState(d), closed = st.closeNotes.length > 0;
   var h = '<div id="d-' + d + '" class="card p-3 scroll-mt-3 ' + (d === td ? 'today ' : '') + (d < td ? 'past' : '') + '">' +
     '<div class="flex flex-wrap items-baseline justify-between gap-x-2 px-1 mb-1"><div class="font-extrabold text-gray-900 capitalize">' + DAGEN_LANG[dow(d)] + '</div>' +
-    '<div class="flex items-center gap-2">' + (isMgr() && d >= td ? '<button class="text-[11px] font-bold rounded-full px-2 py-0.5 ' + (st.closed ? 'bg-gray-900 text-white' : 'bg-green-100 text-green-800') + '" onclick="toggleDag(\'' + d + '\',this)" title="Tik om winkel open/dicht te zetten">' + (st.closed ? 'Dicht' : 'Open') + '</button>' : '') + (isMgr() && d >= td ? '<button class="text-[11px] font-bold text-gray-500 hover:text-gray-900 border border-gray-200 rounded-full px-2 py-0.5" onclick="openVrij(\'' + d + '\')" title="Iemand vrij geven">+ vrij</button>' : '') +
+    '<div class="flex items-center gap-2">' + (isMgr() && d >= td ? '<button class="text-[11px] font-bold rounded-full px-2 py-0.5 ' + (st.closed ? 'bg-gray-900 text-white' : 'bg-green-100 text-green-800') + '" onclick="toggleDag(\'' + d + '\',this)" title="Tik om winkel open/dicht te zetten">' + (st.closed ? 'Dicht' : 'Open') + '</button>' : '') +
     '<div class="text-sm text-gray-500 font-semibold">' + pd(d).getUTCDate() + ' ' + MAANDEN[pd(d).getUTCMonth()] + '</div></div></div>';
   if (stdDicht(d) && !closed) h += st.openNotes.length ? '<div class="text-[11px] font-semibold text-green-700 px-1 mb-1">Winkel open</div>' : '<div class="text-[11px] font-semibold text-gray-400 px-1 mb-1">Winkel dicht</div>';
   notes.filter(function (n) { return n.Type !== 'afwezig' && !isOpenNote(n); }).forEach(function (n) {
     h += '<button class="w-full text-left text-xs font-bold rounded-lg px-2 py-1.5 mb-1 ' + (closed ? 'bg-gray-900 text-white' : 'bg-amber-100 text-amber-900') + '" ' + (isMgr() ? 'onclick="openNote(\'' + n.Id + '\')"' : '') + '>' + esc(n.Tekst) + '</button>';
   });
   var abs = notes.filter(function (n) { return n.Type === 'afwezig' && (n.Status !== 'afgewezen' || isMgr() || n.Naam === me); });
-  if (abs.length) h += '<div class="text-xs text-gray-500 px-1 mb-1">Afwezig: ' + abs.map(function (n) {
-    var can = isMgr() || n.Naam === me;
-    var lbl = esc(n.Naam || n.Tekst) + absMark(n);
-    return can ? '<button class="underline decoration-dotted" title="' + esc(n.Tekst + ' · ' + absLabel(n)) + '" onclick="openNote(\'' + n.Id + '\')">' + lbl + '</button>' : '<span title="' + esc(absLabel(n)) + '">' + lbl + '</span>';
-  }).join(', ') + '</div>';
+  // vrij/afwezig: eigen rij onderaan, onder Remote
+  var vrij = '';
+  if (abs.length || (isMgr() && d >= td && S.showEmpty)) {
+    vrij = '<div class="slot-sep">Vrij</div><div class="slot"><div class="flex flex-wrap gap-1.5 flex-1">' + abs.map(function (n) {
+      var can = isMgr() || n.Naam === me;
+      var lbl = esc(n.Naam || n.Tekst) + absMark(n);
+      var cls = 'pill vrij' + (n.Status === 'afgewezen' ? ' line-through opacity-60' : '');
+      return '<button class="' + cls + '" title="' + esc(n.Tekst + ' · ' + absLabel(n)) + '"' + (can ? ' onclick="openNote(\'' + n.Id + '\')"' : '') + '>' + lbl + '</button>';
+    }).join('') + (isMgr() && d >= td ? '<button class="addbtn" onclick="openVrij(\'' + d + '\')" aria-label="Vrij geven">+</button>' : '') + '</div></div>';
+  }
   var rows = '', sepDone = false;
   S.rollen.filter(function (r) { return !isRemote(r); }).concat(S.rollen.filter(isRemote)).forEach(function (r) {
     var ss = shifts.filter(function (s) { return s.Rol === r.Id; });
@@ -519,7 +525,7 @@ function dayCard(d, td) {
     rows += '<div class="slot"><div class="slot-role">' + esc(s.Rol) + '</div><div><button class="pill' + (s.Naam === me ? ' me' : '') + '" onclick="openShift(\'' + s.Id + '\')">' + esc(s.Naam) + '</button></div></div>';
   });
   if (!rows) rows = '<div class="text-sm text-gray-400 px-1 py-2">' + (closed ? '' : 'Niemand ingepland') + '</div>';
-  return h + '<div>' + rows + '</div></div>';
+  return h + '<div>' + rows + vrij + '</div></div>';
 }
 function moveWeek(n) { S.week = addD(S.week, 7 * n); S._scrolled = 1; renderWeek(); refresh(); }
 function goToday() { S.week = monday(todayStr()); S._scrolled = 0; renderWeek(); refresh(); }
