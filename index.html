@@ -139,9 +139,10 @@
 
   <!-- app -->
   <div id="appView" class="hidden">
-    <div class="mt-3 sm:mt-6 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
+    <div class="mt-3 sm:mt-6 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3 sm:gap-4">
       <div class="seg flex-1 sm:flex-none sm:w-[440px] xl:w-[500px]" id="tabs"></div>
-      <div id="toolbar" class="flex items-center gap-2 sm:flex-1 empty:hidden"></div>
+      <div id="subnav" class="w-full sm:order-last empty:hidden"></div>
+      <div id="toolbar" class="flex items-center justify-end gap-2 sm:flex-1 empty:hidden"></div>
     </div>
     <div id="swaps" class="mt-3 sm:mt-5 space-y-2"></div>
     <div id="view" class="mt-3 sm:mt-5"></div>
@@ -365,13 +366,13 @@ function render() {
 function setView(v) { if (v === 'rooster') v = localStorage.getItem('tk-cal') || 'week'; if (v === 'week' || v === 'maand') localStorage.setItem('tk-cal', v); S.view = v; localStorage.setItem('tk-view', v); render(); refresh(); }
 
 function renderToolbar() {
-  var t = '';
+  var t = '', sub = '';
   if (S.view === 'week' || S.view === 'maand') {
-    t = '<div class="seg shrink-0 w-[150px]"><button class="' + (S.view === 'week' ? 'on' : '') + '" onclick="setView(\'week\')">Week</button><button class="' + (S.view === 'maand' ? 'on' : '') + '" onclick="setView(\'maand\')">Maand</button></div>';
-    if (isMgr() && S.view === 'week') t += '<div class="flex gap-2 ml-auto"><button class="btn whitespace-nowrap ' + (S.showEmpty ? 'btn-dark' : 'btn-light') + '" onclick="toggleEmpty(' + !S.showEmpty + ')" title="Toont alle rollen met + om iemand in te plannen">' + (S.showEmpty ? '✓ Klaar' : '✎ Inplannen') + '</button>' +
+    sub = '<div class="seg max-w-3xl mx-auto"><button class="' + (S.view === 'week' ? 'on' : '') + '" onclick="setView(\'week\')">Week</button><button class="' + (S.view === 'maand' ? 'on' : '') + '" onclick="setView(\'maand\')">Maand</button></div>';
+    if (isMgr() && S.view === 'week') t += '<div class="flex gap-2"><button class="btn whitespace-nowrap ' + (S.showEmpty ? 'btn-dark' : 'btn-light') + '" onclick="toggleEmpty(' + !S.showEmpty + ')" title="Toont alle rollen met + om iemand in te plannen">' + (S.showEmpty ? '✓ Klaar' : '✎ Inplannen') + '</button>' +
       '<button class="btn btn-light w-11 px-0 text-lg leading-none" onclick="openWeekMenu()" aria-label="Meer" title="Meer">⋯</button></div>';
   }
-  $('toolbar').innerHTML = t;
+  $('toolbar').innerHTML = t; $('subnav').innerHTML = sub;
 }
 
 /* ---- afwezigheid: status ---- */
