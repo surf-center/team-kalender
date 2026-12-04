@@ -141,7 +141,7 @@ function dow(s) { return pd(s).getUTCDay(); }
 var WINKEL_DICHT = [0, 1]; // zondag + maandag: winkel standaard dicht
 function stdDicht(d) { return WINKEL_DICHT.indexOf(dow(d)) >= 0; }
 function isClosedDay(d) { return notesOn(d).some(function (n) { return n.Type !== 'afwezig' && /clos|dicht|gesloten/i.test(n.Tekst); }); }
-function isRemote(r) { return /remote/i.test((r.Naam || '') + ' ' + (r.Kort || '')); }
+function isRemote(r) { if (r.Remote === 'ja' || r.Remote === true) return true; if (r.Remote === 'nee' || r.Remote === false) return false; return /remote/i.test((r.Naam || '') + ' ' + (r.Kort || '')); }
 function nl(s) { var d = pd(s); return DAGEN[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + MAANDEN[d.getUTCMonth()]; }
 function nlLong(s) { var d = pd(s); return DAGEN_LANG[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + MAANDEN_LANG[d.getUTCMonth()]; }
 function weekNr(s) { var d = pd(s); var day = (d.getUTCDay() + 6) % 7; d.setUTCDate(d.getUTCDate() - day + 3); var f = new Date(Date.UTC(d.getUTCFullYear(), 0, 4)); return 1 + Math.round(((d - f) / 864e5 - 3 + ((f.getUTCDay() + 6) % 7)) / 7); }
@@ -473,7 +473,8 @@ function dayCard(d, td) {
   var closed = notes.some(function (n) { return n.Type !== 'afwezig' && /clos|dicht|gesloten/i.test(n.Tekst); });
   var h = '<div id="d-' + d + '" class="card p-3 scroll-mt-3 ' + (d === td ? 'today ' : '') + (d < td ? 'past' : '') + '">' +
     '<div class="flex flex-wrap items-baseline justify-between gap-x-2 px-1 mb-1"><div class="font-extrabold text-gray-900 capitalize">' + DAGEN_LANG[dow(d)] + '</div>' +
-    '<div class="text-sm text-gray-500 font-semibold">' + pd(d).getUTCDate() + ' ' + MAANDEN[pd(d).getUTCMonth()] + '</div></div>';
+    '<div class="flex items-center gap-2">' + (isMgr() && d >= td ? '<button class="text-[11px] font-bold text-gray-500 hover:text-gray-900 border border-gray-200 rounded-full px-2 py-0.5" onclick="openVrij(\'' + d + '\')" title="Iemand vrij geven">+ vrij</button>' : '') +
+    '<div class="text-sm text-gray-500 font-semibold">' + pd(d).getUTCDate() + ' ' + MAANDEN[pd(d).getUTCMonth()] + '</div></div></div>';
   if (stdDicht(d) && !closed) h += '<div class="text-[11px] font-semibold text-gray-400 px-1 mb-1">Winkel dicht</div>';
   notes.filter(function (n) { return n.Type !== 'afwezig'; }).forEach(function (n) {
     h += '<button class="w-full text-left text-xs font-bold rounded-lg px-2 py-1.5 mb-1 ' + (closed ? 'bg-gray-900 text-white' : 'bg-amber-100 text-amber-900') + '" ' + (isMgr() ? 'onclick="openNote(\'' + n.Id + '\')"' : '') + '>' + esc(n.Tekst) + '</button>';
@@ -753,6 +754,12 @@ function openNote(id) {
   if (!mgr) $('ntWho').classList.add('hidden');
   $('sheet').dataset.type = mgr ? type : 'afwezig';
 }
+function openVrij(d) {
+  openNote();
+  ntType(document.querySelector('#ntType [data-t="afwezig"]'));
+  $('ntD').value = d; $('ntT').value = 'vrij';
+  $('sheet').dataset.type = 'afwezig';
+}
 function openAbsence() {
   openNote();
   $('sheet').dataset.type = 'afwezig';
@@ -849,12 +856,13 @@ function openRole(id) {
     '<div class="grid grid-cols-3 gap-2"><div class="col-span-2"><label class="lbl">Korte naam</label><input id="rK" class="fld" maxlength="16" value="' + esc(r ? r.Kort : '') + '"></div>' +
     '<div><label class="lbl">Volgorde</label><input id="rV" class="fld" inputmode="numeric" value="' + esc(r ? r.Volgorde : S.rollen.length + 1) + '"></div></div>' +
     '<div><label class="lbl">Kleur</label><input id="rC" type="color" class="fld h-12 p-1" value="' + esc(r ? r.Kleur : '#e5e7eb') + '"></div>' +
+    '<label class="flex items-center gap-2 text-sm"><input id="rR" type="checkbox" class="accent-black w-5 h-5"' + (r && isRemote(r) ? ' checked' : '') + '> Remote (niet fysiek in Stonedam)</label>' +
     (r ? '<label class="flex items-center gap-2 text-sm"><input id="rA" type="checkbox" class="accent-black w-5 h-5" checked> Actief</label>' : '') +
     '<button class="btn btn-dark w-full" onclick="saveRole(\'' + esc(r ? r.Id : '') + '\',this)">Opslaan</button></div>';
   openSheet(h);
 }
 function saveRole(id, btn) {
-  var r = { Id: id, Naam: $('rN').value.trim(), Kort: $('rK').value.trim(), Volgorde: $('rV').value.trim(), Kleur: $('rC').value, Actief: $('rA') ? $('rA').checked : true };
+  var r = { Id: id, Naam: $('rN').value.trim(), Kort: $('rK').value.trim(), Volgorde: $('rV').value.trim(), Kleur: $('rC').value, Actief: $('rA') ? $('rA').checked : true, Remote: $('rR').checked };
   act(btn, api('saveRole', { role: r }), 'Opgeslagen').then(function () { closeSheet(); return reloadMeta(); });
 }
 function reloadMeta() { S.months = {}; return refresh(true); }
@@ -1010,7 +1018,7 @@ var Demo = {
             else db.team.push({ Naam: mm.Naam, Email: mm.Email, Pin: mm.Pin || '1234', Manager: mm.Manager, Actief: true, IcsToken: uid() });
             return { member: mm, token: mm.Naam === me.naam ? 'demo.' + mm.Naam : undefined };
           case 'saveRole':
-            var ro = q.role;
+            var ro = q.role; ro.Remote = ro.Remote ? 'ja' : 'nee';
             if (ro.Id && find(db.rollen, ro.Id)) Object.assign(find(db.rollen, ro.Id), ro, { Actief: ro.Actief === false ? 'nee' : 'ja' });
             else { ro.Id = uid(); ro.Actief = 'ja'; db.rollen.push(ro); }
             db.rollen.sort(function (a, b) { return a.Volgorde - b.Volgorde; });
