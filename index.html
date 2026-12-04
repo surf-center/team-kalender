@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, viewport-fit=cover" />
-  <title>Surfcenter Team Kalender</title>
+  <title>Surfcenter Planning</title>
   <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
   <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png">
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-  <meta name="theme-color" content="#000000">
+  <meta name="theme-color" content="#f3f4f6">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Team">
+  <meta name="apple-mobile-web-app-title" content="Planning">
   <meta name="robots" content="noindex">
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -63,10 +63,24 @@
     .slot:first-child { border-top: 0; }
     .slot-role { font-size: 12px; font-weight: 500; color: #9ca3af; width: 104px; flex-shrink: 0; padding-top: 5px; display: flex; gap: 6px; align-items: flex-start; line-height: 1.3; }
     .slot-role .role-dot { margin-top: 3px; }
-    @media (min-width: 900px) { .wk.wk { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; } .wk > .card { padding: 10px 8px; } .wk .slot { flex-direction: column; gap: 4px; padding: 6px 2px; } .wk .slot-role { width: auto; padding-top: 0; } .wk .pill { padding: 2px 8px; font-size: 12.5px; } }
+    @media (min-width: 900px) { .wk.wk { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; } .wk .dhead { padding: 8px; gap: 4px; flex-wrap: wrap; } .wk .dnum { width: 30px; height: 30px; font-size: 15px; } .wk .dbody { padding: 4px 6px 8px; } .wk .slot { flex-direction: column; gap: 4px; padding: 6px 2px; } .wk .slot-role { width: auto; padding-top: 0; } .wk .pill { padding: 2px 8px; font-size: 12.5px; } }
     .addbtn { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; border-radius: 999px; background: #f9fafb; color: #c4c8ce; font-size: 15px; font-weight: 600; padding: 0 7px; }
     .addbtn:hover { background: #f3f4f6; color: #374151; }
-    .today { box-shadow: 0 0 0 2px #000, 0 10px 25px -10px rgba(0,0,0,.12); }
+    .dcard { padding: 0; overflow: hidden; }
+    .dhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-bottom: 1px solid #f3f4f6; }
+    .dtitle { display: flex; align-items: center; gap: 10px; text-align: left; min-width: 0; border-radius: 10px; }
+    button.dtitle:hover .dnum { background: #e5e7eb; }
+    .dnum { width: 34px; height: 34px; border-radius: 999px; display: grid; place-items: center; font-size: 16px; font-weight: 800; background: #f3f4f6; color: #111827; flex-shrink: 0; }
+    .today .dnum, .today button.dtitle:hover .dnum { background: #000; color: #fff; }
+    .dname { display: flex; flex-direction: column; font-weight: 800; color: #111827; text-transform: capitalize; line-height: 1.15; }
+    .dname small { font-size: 11px; font-weight: 600; color: #9ca3af; text-transform: lowercase; }
+    .dchip { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; color: #6b7280; border: 1px solid #e5e7eb; border-radius: 999px; padding: 2px 8px; flex-shrink: 0; }
+    .dchip i { width: 6px; height: 6px; border-radius: 99px; background: #22c55e; }
+    .dchip.off { background: #f3f4f6; border-color: #f3f4f6; } .dchip.off i { background: #9ca3af; }
+    .dbody { padding: 6px 8px 10px; }
+    .dbody .slot + .slot { border-top: 1px solid #f6f7f8; }
+    .dnote { display: block; width: 100%; text-align: left; font-size: 12px; font-weight: 600; color: #92400e; background: #fffbeb; border-radius: 8px; padding: 5px 8px; margin: 2px 0 6px; }
+    .dnote.dicht { color: #4b5563; background: #f3f4f6; }
     .past { opacity: .6; }
     #sheetWrap { position: fixed; inset: 0; z-index: 50; display: none; }
     #sheetWrap.open { display: block; }
@@ -109,14 +123,14 @@
 <div class="w-full max-w-[1440px] mx-auto px-3 sm:px-5 pb-16" style="padding-top: max(12px, env(safe-area-inset-top))">
 
   <!-- kop -->
-  <div id="hdr" class="bg-black rounded-2xl shadow-2xl overflow-hidden mt-1 sm:mt-4">
-    <div class="flex items-center justify-between gap-3 px-5 py-4 sm:px-7 sm:py-5">
+  <div id="hdr" class="card overflow-hidden mt-1 sm:mt-4">
+    <div class="flex items-center justify-between gap-3 px-5 py-3 sm:px-7 sm:py-4">
       <div class="flex items-center gap-4 min-w-0">
-        <img src="https://i.postimg.cc/8zK9B9HC/logo.png" alt="Surfcenter" class="w-[112px] sm:w-[150px] object-contain">
-        <div class="hidden sm:block h-8 w-px bg-white/20"></div>
-        <div class="hidden sm:block text-white font-extrabold text-lg">Team kalender</div>
+        <img src="https://i.postimg.cc/8zK9B9HC/logo.png" alt="Surfcenter" class="w-[112px] sm:w-[140px] object-contain" style="filter:invert(1)">
+        <div class="h-6 w-px bg-gray-200"></div>
+        <div class="text-gray-900 font-extrabold sm:text-lg">Planning</div>
       </div>
-      <div id="who" class="flex items-center gap-2 text-white/70 text-sm"></div>
+      <div id="who" class="flex items-center gap-2 text-gray-500 text-sm"></div>
     </div>
   </div>
 
@@ -127,7 +141,7 @@
   <div id="appView" class="hidden">
     <div class="mt-3 sm:mt-6 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
       <div class="seg flex-1 sm:flex-none sm:w-[440px] xl:w-[500px]" id="tabs"></div>
-      <div id="toolbar" class="flex gap-2 sm:ml-auto overflow-x-auto"></div>
+      <div id="toolbar" class="flex items-center gap-2 sm:flex-1 empty:hidden"></div>
     </div>
     <div id="swaps" class="mt-3 sm:mt-5 space-y-2"></div>
     <div id="view" class="mt-3 sm:mt-5"></div>
@@ -255,9 +269,9 @@ function isMgr() { return S.me && S.me.manager; }
 /* ========== login ========== */
 var L = { naam: '', pin: '' };
 function lgWrap(html) {
-  return '<div class="lg-band bg-black items-center justify-between gap-3 px-6 py-5">' +
-    '<img src="https://i.postimg.cc/8zK9B9HC/logo.png" alt="Surfcenter" class="w-[120px] object-contain">' +
-    '<span class="text-white font-extrabold">Team kalender</span></div>' +
+  return '<div class="lg-band items-center justify-between gap-3 px-6 py-5 border-b border-gray-100">' +
+    '<img src="https://i.postimg.cc/8zK9B9HC/logo.png" alt="Surfcenter" class="w-[120px] object-contain" style="filter:invert(1)">' +
+    '<span class="text-gray-900 font-extrabold">Planning</span></div>' +
     '<div class="p-5 sm:p-7">' + html + '</div>';
 }
 function showLogin() {
@@ -339,22 +353,23 @@ window.addEventListener('hashchange', function () { if (S.me) { var h = parseHas
 /* ========== render ========== */
 function render() {
   $('who').innerHTML = '<span class="hidden sm:inline">' + esc(S.me.naam) + (isMgr() ? ' · manager' : '') + '</span>' +
-    '<button class="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold" onclick="openProfile()" title="Profiel">' + esc(S.me.naam.charAt(0)) + '</button>';
-  var tabs = [['mijn', '<svg class="mx-auto" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg><span class="sr-only">Mijn diensten</span>'], ['week', 'Week'], ['maand', 'Maand']];
+    '<button class="w-10 h-10 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-900 font-bold" onclick="openProfile()" title="Profiel">' + esc(S.me.naam.charAt(0)) + '</button>';
+  var tabs = [['mijn', '<svg class="mx-auto" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg><span class="sr-only">Mijn diensten</span>'], ['rooster', 'Rooster']];
   var nOpen = absGroups().length;
   if (isMgr()) { tabs.push(['afwezig', 'Aanvragen' + (nOpen ? ' <span class="tabbadge">' + nOpen + '</span>' : '')]); tabs.push(['team', 'Team']); } else if (S.view === 'team' || S.view === 'afwezig') S.view = 'week';
-  $('tabs').innerHTML = tabs.map(function (t) { return '<button class="' + (S.view === t[0] ? 'on' : '') + '" onclick="setView(\'' + t[0] + '\')"' + (t[0] === 'mijn' ? ' title="Mijn diensten"' : '') + '>' + t[1] + '</button>'; }).join('');
+  var cur = (S.view === 'week' || S.view === 'maand') ? 'rooster' : S.view;
+  $('tabs').innerHTML = tabs.map(function (t) { return '<button class="' + (cur === t[0] ? 'on' : '') + '" onclick="setView(\'' + t[0] + '\')"' + (t[0] === 'mijn' ? ' title="Mijn diensten"' : '') + '>' + t[1] + '</button>'; }).join('');
   renderToolbar(); renderSwaps();
   ({ week: renderWeek, mijn: renderMine, maand: renderMonth, team: renderTeam, afwezig: renderAbsence })[S.view]();
 }
-function setView(v) { S.view = v; localStorage.setItem('tk-view', v); render(); refresh(); }
+function setView(v) { if (v === 'rooster') v = localStorage.getItem('tk-cal') || 'week'; if (v === 'week' || v === 'maand') localStorage.setItem('tk-cal', v); S.view = v; localStorage.setItem('tk-view', v); render(); refresh(); }
 
 function renderToolbar() {
   var t = '';
-  if (S.view === 'week' && isMgr()) {
-    t = '<div class="seg shrink-0" title="Inplannen toont alle rollen met + om iemand in te plannen"><button class="px-3 ' + (S.showEmpty ? '' : 'on') + '" onclick="toggleEmpty(false)">Bekijken</button><button class="px-3 ' + (S.showEmpty ? 'on' : '') + '" onclick="toggleEmpty(true)">✎ Inplannen</button></div>' +
-      '<button class="btn btn-light whitespace-nowrap" onclick="openNote()">+ Notitie</button>' +
-      '<button class="btn btn-light w-11 px-0 text-lg leading-none" onclick="openWeekMenu()" aria-label="Meer" title="Meer">⋯</button>';
+  if (S.view === 'week' || S.view === 'maand') {
+    t = '<div class="seg shrink-0 w-[150px]"><button class="' + (S.view === 'week' ? 'on' : '') + '" onclick="setView(\'week\')">Week</button><button class="' + (S.view === 'maand' ? 'on' : '') + '" onclick="setView(\'maand\')">Maand</button></div>';
+    if (isMgr() && S.view === 'week') t += '<div class="flex gap-2 ml-auto"><button class="btn whitespace-nowrap ' + (S.showEmpty ? 'btn-dark' : 'btn-light') + '" onclick="toggleEmpty(' + !S.showEmpty + ')" title="Toont alle rollen met + om iemand in te plannen">' + (S.showEmpty ? '✓ Klaar' : '✎ Inplannen') + '</button>' +
+      '<button class="btn btn-light w-11 px-0 text-lg leading-none" onclick="openWeekMenu()" aria-label="Meer" title="Meer">⋯</button></div>';
   }
   $('toolbar').innerHTML = t;
 }
@@ -512,13 +527,14 @@ function renderWeek() {
 function dayCard(d, td) {
   var shifts = shiftsOn(d), notes = notesOn(d), me = S.me.naam;
   var st = dayState(d), closed = st.closeNotes.length > 0;
-  var h = '<div id="d-' + d + '" class="card p-3 scroll-mt-3 ' + (d === td ? 'today ' : '') + (d < td ? 'past' : '') + '">' +
-    '<div class="flex flex-wrap items-baseline justify-between gap-x-2 px-1 mb-1"><div class="font-extrabold text-gray-900 capitalize">' + DAGEN_LANG[dow(d)] + '</div>' +
-    '<div class="flex items-center gap-2">' + (isMgr() && d >= td ? '<button class="text-[11px] font-semibold rounded-full px-2 py-0.5 inline-flex items-center gap-1 ' + (st.closed ? 'bg-gray-100 text-gray-500' : 'text-gray-500 border border-gray-200') + '" onclick="toggleDag(\'' + d + '\',this)" title="Tik om winkel open/dicht te zetten"><span class="w-1.5 h-1.5 rounded-full ' + (st.closed ? 'bg-gray-400' : 'bg-green-500') + '"></span>' + (st.closed ? 'Dicht' : 'Open') + '</button>' : '') +
-    '<div class="text-sm text-gray-500 font-semibold">' + pd(d).getUTCDate() + ' ' + MAANDEN[pd(d).getUTCMonth()] + '</div></div></div>';
-  if (stdDicht(d) && !closed) h += st.openNotes.length ? '<div class="text-[11px] font-semibold text-green-700 px-1 mb-1">Winkel open</div>' : '<div class="text-[11px] font-semibold text-gray-400 px-1 mb-1">Winkel dicht</div>';
+  var mg = isMgr(), canEdit = mg && d >= td;
+  var title = '<span class="dnum">' + pd(d).getUTCDate() + '</span><span class="dname">' + DAGEN_LANG[dow(d)] + '<small>' + MAANDEN_LANG[pd(d).getUTCMonth()] + '</small></span>';
+  var chip = canEdit ? '<button class="dchip' + (st.closed ? ' off' : '') + '" onclick="toggleDag(\'' + d + '\',this)" title="Tik om winkel open/dicht te zetten"><i></i>' + (st.closed ? 'Dicht' : 'Open') + '</button>'
+    : (st.closed ? '<span class="dchip off"><i></i>Dicht</span>' : '');
+  var h = '<div id="d-' + d + '" class="card dcard scroll-mt-3 ' + (d === td ? 'today ' : '') + (d < td ? 'past' : '') + '">' +
+    '<div class="dhead">' + (mg ? '<button class="dtitle" onclick="openNote(null,\'winkel\',\'' + d + '\')" title="Notitie toevoegen">' + title + '</button>' : '<div class="dtitle">' + title + '</div>') + chip + '</div><div class="dbody">';
   notes.filter(function (n) { return n.Type !== 'afwezig' && !isOpenNote(n); }).forEach(function (n) {
-    h += '<button class="w-full text-left text-xs font-bold rounded-lg px-2 py-1.5 mb-1 ' + (closed ? 'bg-gray-900 text-white' : 'bg-amber-100 text-amber-900') + '" ' + (isMgr() ? 'onclick="openNote(\'' + n.Id + '\')"' : '') + '>' + esc(n.Tekst) + '</button>';
+    h += '<button class="dnote' + (closed ? ' dicht' : '') + '" ' + (isMgr() ? 'onclick="openNote(\'' + n.Id + '\')"' : '') + '>' + esc(n.Tekst) + '</button>';
   });
   var abs = notes.filter(function (n) { return n.Type === 'afwezig' && (n.Status !== 'afgewezen' || isMgr() || n.Naam === me); });
   // niet beschikbaar (vakantie/ziek/aanvraag) bovenaan; door manager gegeven 'vrij' onderaan onder Remote
@@ -551,8 +567,9 @@ function dayCard(d, td) {
   shifts.filter(function (s) { return !S.rollen.some(function (r) { return r.Id === s.Rol; }); }).forEach(function (s) {
     rows += '<div class="slot"><div class="slot-role">' + esc(s.Rol) + '</div><div><button class="pill' + (s.Naam === me ? ' me' : '') + '" onclick="openShift(\'' + s.Id + '\')">' + esc(s.Naam) + '</button></div></div>';
   });
-  if (!rows) rows = '<div class="text-sm text-gray-400 px-1 py-2">' + (closed ? '' : 'Niemand ingepland') + '</div>';
-  return h + '<div>' + rows + vrij + '</div></div>';
+  if (!rows) rows = '<div class="text-sm text-gray-400 px-1 py-2">' + (st.closed ? 'Winkel dicht' : 'Niemand ingepland') + '</div>';
+  var addn = canEdit && S.showEmpty ? '<button class="text-xs font-semibold text-gray-400 hover:text-gray-900 px-1 pt-2" onclick="openNote(null,\'winkel\',\'' + d + '\')">+ Notitie</button>' : '';
+  return h + '<div>' + rows + vrij + '</div>' + addn + '</div></div>';
 }
 function jumpDay(d) { var el = document.getElementById('d-' + d); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
 function moveWeek(n) { S.week = addD(S.week, 7 * n); S._scrolled = 1; renderWeek(); refresh(); }
@@ -813,14 +830,16 @@ function openSwapRequest(id) {
 }
 
 /* ---- notities / afwezig ---- */
-function openNote(id) {
+function openNote(id, nt, day) {
   var n = id ? S.notities[id] : null;
   var mgr = isMgr();
-  var type = n ? (n.Type !== 'afwezig' && /^gesloten/i.test(n.Tekst) ? 'dicht' : n.Type) : (S._noteType || 'winkel'); S._noteType = '';
-  var h = sheetHead(n ? 'Notitie' : 'Notitie toevoegen', '') + '<div class="space-y-3">' +
-    (mgr ? '<div class="seg" id="ntType"><button type="button" class="' + (type !== 'afwezig' ? 'on' : '') + '" data-t="winkel" onclick="ntType(this)">Winkel / event</button><button type="button" class="' + (type === 'afwezig' ? 'on' : '') + '" data-t="afwezig" onclick="ntType(this)">Afwezig</button><button type="button" class="' + (type === 'dicht' ? 'on' : '') + '" data-t="dicht" onclick="ntType(this)">Dag dicht</button></div>' : '') +
+  var type = n ? (n.Type !== 'afwezig' && /^gesloten/i.test(n.Tekst) ? 'dicht' : n.Type) : (nt || 'winkel');
+  if (!mgr) type = 'afwezig';
+  var ttl = type === 'afwezig' ? (n ? 'Afwezig' : 'Afwezig melden') : (type === 'dicht' ? 'Dag dicht' : (n ? 'Notitie' : 'Notitie toevoegen'));
+  var h = sheetHead(ttl, type === 'winkel' && !n ? 'Bijv. event, levering of iets om te weten' : '') + '<div class="space-y-3">' +
+    (mgr ? '<div class="seg hidden" id="ntType"><button type="button" class="' + (type !== 'afwezig' ? 'on' : '') + '" data-t="winkel" onclick="ntType(this)">Winkel / event</button><button type="button" class="' + (type === 'afwezig' ? 'on' : '') + '" data-t="afwezig" onclick="ntType(this)">Afwezig</button><button type="button" class="' + (type === 'dicht' ? 'on' : '') + '" data-t="dicht" onclick="ntType(this)">Dag dicht</button></div>' : '') +
     '<div id="ntWho" class="' + (type === 'afwezig' && mgr ? '' : 'hidden') + '"><span class="lbl">Wie</span>' + nameChips(n && n.Naam ? [n.Naam] : [], false) + '</div>' +
-    '<div class="grid grid-cols-2 gap-2"><div><label class="lbl">Datum</label><input id="ntD" type="date" class="fld" value="' + (n ? n.Datum : (S.view === 'week' ? (S.week <= todayStr() && todayStr() <= addD(S.week, 6) ? todayStr() : S.week) : todayStr())) + '"></div>' +
+    '<div class="grid grid-cols-2 gap-2"><div><label class="lbl">Datum</label><input id="ntD" type="date" class="fld" value="' + (n ? n.Datum : day ? day : (S.view === 'week' ? (S.week <= todayStr() && todayStr() <= addD(S.week, 6) ? todayStr() : S.week) : todayStr())) + '"></div>' +
     (n ? '' : '<div><label class="lbl" id="ntEL">t/m (optioneel)</label><input id="ntE" type="date" class="fld"></div>') + '</div>' +
     (n ? '' : '<div id="ntRepW" class="' + (type === 'dicht' ? '' : 'hidden') + '"><span class="lbl">Hoe vaak</span><div class="seg" id="ntRep"><button type="button" class="on" data-r="1" onclick="ntRep(this)">Eenmalig / aaneengesloten</button><button type="button" data-r="7" onclick="ntRep(this)">Elke week</button></div></div>') +
     '<div><label class="lbl" id="ntTL">' + (type === 'dicht' ? 'Reden (optioneel)' : 'Tekst') + '</label><input id="ntT" class="fld" maxlength="80" placeholder="' + (type === 'afwezig' ? 'bijv. vakantie' : (type === 'dicht' ? 'bijv. Kerst' : 'bijv. Black Friday')) + '" value="' + esc(n ? (type === 'dicht' ? n.Tekst.replace(/^gesloten\s*[–-]?\s*/i, '') : n.Tekst) : '') + '"></div>' +
@@ -832,15 +851,12 @@ function openNote(id) {
   $('sheet').dataset.type = mgr ? type : 'afwezig';
 }
 function openVrij(d) {
-  openNote();
-  ntType(document.querySelector('#ntType [data-t="afwezig"]'));
-  $('ntD').value = d; $('ntT').value = 'vrij';
+  openNote(null, 'afwezig', d); $('ntT').value = 'vrij';
   $('sheet').dataset.type = 'afwezig';
 }
 function openAbsence() {
-  openNote();
-  $('sheet').dataset.type = 'afwezig';
-  if (isMgr()) { ntType(document.querySelector('#ntType [data-t="afwezig"]')); document.querySelector('#nameChips .chip[data-n="' + CSS.escape(S.me.naam) + '"]').classList.add('on'); }
+  openNote(null, 'afwezig');
+  if (isMgr()) { document.querySelector('#nameChips .chip[data-n="' + CSS.escape(S.me.naam) + '"]').classList.add('on'); }
   $('ntT').placeholder = 'bijv. vakantie'; $('ntD').value = todayStr();
 }
 function ntType(b) {
@@ -894,7 +910,8 @@ function openWeekMenu() {
   var it = function (fn, icon, t, sub) { return '<button class="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-gray-50 text-left" onclick="closeSheet();' + fn + '"><span class="w-10 h-10 rounded-full bg-gray-100 grid place-items-center text-lg shrink-0">' + icon + '</span><span><span class="block font-bold text-gray-900">' + t + '</span><span class="block text-sm text-gray-500">' + sub + '</span></span></button>'; };
   openSheet(sheetHead('Week ' + weekNr(S.week), nl(S.week) + ' – ' + nl(addD(S.week, 6))) + '<div class="space-y-1">' +
     it('openMailWeek()', '✉️', 'Rooster mailen', 'Iedereen krijgt zijn diensten van deze week') +
-    it('copyWeek()', '⧉', 'Kopieer naar volgende week', 'Alle diensten naar week ' + weekNr(addD(S.week, 7))) + '</div>');
+    it('copyWeek()', '⧉', 'Kopieer naar volgende week', 'Alle diensten naar week ' + weekNr(addD(S.week, 7))) +
+    it('openNote(null,\'dicht\')', '🔒', 'Dagen dicht zetten', 'Periode of elke week, bijv. winterseizoen') + '</div>');
 }
 function copyWeek() {
   var to = addD(S.week, 7);
