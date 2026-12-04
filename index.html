@@ -32,6 +32,18 @@
     .chip.on { background: #000; color: #fff; border-color: #000; }
     .pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; background: #f3f4f6; color: #111827; line-height: 1.5; }
     .pill.me { background: #000; color: #fff; }
+    .wkhead { margin-bottom: 12px; }
+    @media (max-width: 767px) {
+      .wkhead { position: sticky; top: 0; z-index: 20; background: rgba(243,244,246,.94); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); margin: 0 -12px 10px; padding: 8px 12px; }
+      .wk > .card { scroll-margin-top: 132px; }
+    }
+    .dstrip button { display: flex; flex-direction: column; align-items: center; padding: 4px 0 5px; border-radius: 10px; background: #fff; line-height: 1.1; }
+    .dstrip .dl { font-size: 10px; font-weight: 700; text-transform: uppercase; color: #9ca3af; }
+    .dstrip .dn { font-size: 15px; font-weight: 800; color: #111827; }
+    .dstrip i { width: 5px; height: 5px; border-radius: 99px; margin-top: 2px; background: transparent; }
+    .dstrip i.on { background: #000; }
+    .dstrip .dicht .dn { color: #9ca3af; text-decoration: line-through; }
+    .dstrip .tdy { background: #000; } .dstrip .tdy .dn, .dstrip .tdy .dl { color: #fff; } .dstrip .tdy i.on { background: #fff; }
     .pill.vrij { background: #fff; color: #6b7280; box-shadow: inset 0 0 0 1px #e5e7eb; }
     .nb { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; background: #f9fafb; border-radius: 10px; padding: 5px 8px; margin: 2px 0 6px; }
     .nb-lbl { font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #9ca3af; margin-right: 2px; }
@@ -334,8 +346,7 @@ function renderToolbar() {
   if (S.view === 'week' && isMgr()) {
     t = '<div class="seg shrink-0" title="Inplannen toont alle rollen met + om iemand in te plannen"><button class="px-3 ' + (S.showEmpty ? '' : 'on') + '" onclick="toggleEmpty(false)">Bekijken</button><button class="px-3 ' + (S.showEmpty ? 'on' : '') + '" onclick="toggleEmpty(true)">✎ Inplannen</button></div>' +
       '<button class="btn btn-light whitespace-nowrap" onclick="openNote()">+ Notitie</button>' +
-      '<button class="btn btn-light whitespace-nowrap" onclick="copyWeek()">Kopieer naar volgende week</button>' +
-      '<button class="btn btn-dark whitespace-nowrap" onclick="openMailWeek()">Rooster mailen</button>';
+      '<button class="btn btn-light w-11 px-0 text-lg leading-none" onclick="openWeekMenu()" aria-label="Meer" title="Meer">⋯</button>';
   }
   $('toolbar').innerHTML = t;
 }
@@ -471,12 +482,17 @@ function renderSwapList() {
 /* ---- week ---- */
 function renderWeek() {
   var w = S.week, end = addD(w, 6), td = todayStr();
-  var head = '<div class="flex items-center gap-2 mb-3">' +
+  var me = S.me.naam;
+  var strip = '<div class="dstrip md:hidden grid grid-cols-7 gap-1 mt-2">' + [0, 1, 2, 3, 4, 5, 6].map(function (i) {
+    var d = addD(w, i), mine = shiftsOn(d).some(function (s) { return s.Naam === me; });
+    return '<button class="' + (d === td ? 'tdy ' : '') + (isClosedDay(d) ? 'dicht ' : '') + '" onclick="jumpDay(\'' + d + '\')"><span class="dl">' + DAGEN[dow(d)] + '</span><span class="dn">' + pd(d).getUTCDate() + '</span><i class="' + (mine ? 'on' : '') + '"></i></button>';
+  }).join('') + '</div>';
+  var head = '<div class="wkhead"><div class="flex items-center gap-2">' +
     '<button class="btn btn-light w-11 px-0" onclick="moveWeek(-1)" aria-label="Vorige week">‹</button>' +
     '<div class="flex-1 text-center"><div class="font-extrabold text-gray-900">Week ' + weekNr(w) + '</div>' +
     '<div class="text-xs text-gray-500">' + pd(w).getUTCDate() + ' ' + MAANDEN[pd(w).getUTCMonth()] + ' – ' + pd(end).getUTCDate() + ' ' + MAANDEN[pd(end).getUTCMonth()] + ' ' + pd(end).getUTCFullYear() + '</div></div>' +
     '<button class="btn btn-light w-11 px-0" onclick="moveWeek(1)" aria-label="Volgende week">›</button>' +
-    (monday(td) !== w ? '<button class="btn btn-ghost text-sm" onclick="goToday()">Vandaag</button>' : '') + '</div>';
+    (monday(td) !== w ? '<button class="btn btn-ghost text-sm" onclick="goToday()">Vandaag</button>' : '') + '</div>' + strip + '</div>';
   var days = [];
   for (var i = 0; i < 7; i++) days.push(addD(w, i));
   var cards = days.map(function (d) { return dayCard(d, td); }).join('');
@@ -530,6 +546,7 @@ function dayCard(d, td) {
   if (!rows) rows = '<div class="text-sm text-gray-400 px-1 py-2">' + (closed ? '' : 'Niemand ingepland') + '</div>';
   return h + '<div>' + rows + vrij + '</div></div>';
 }
+function jumpDay(d) { var el = document.getElementById('d-' + d); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
 function moveWeek(n) { S.week = addD(S.week, 7 * n); S._scrolled = 1; renderWeek(); refresh(); }
 function goToday() { S.week = monday(todayStr()); S._scrolled = 0; renderWeek(); refresh(); }
 function toggleEmpty(v) { S.showEmpty = v; localStorage.setItem('tk-empty', v ? '1' : '0'); render(); }
@@ -539,7 +556,23 @@ function renderMine() {
   var td = todayStr(), me = S.me.naam;
   var mine = Object.values(S.diensten).filter(function (s) { return s.Naam === me && s.Datum >= td; }).sort(function (a, b) { return a.Datum < b.Datum ? -1 : 1; });
   var abs = Object.values(S.notities).filter(function (n) { return n.Type === 'afwezig' && n.Naam === me && n.Datum >= td; }).sort(function (a, b) { return a.Datum < b.Datum ? -1 : 1; });
-  var h = '<div class="grid lg:grid-cols-3 gap-3"><div class="lg:col-span-2 card p-4 sm:p-5">' +
+  var h = '<div class="grid lg:grid-cols-3 gap-3">';
+  var nx = mine[0];
+  if (nx) {
+    var days = Math.round((pd(nx.Datum) - pd(td)) / 864e5);
+    var when = days === 0 ? 'Vandaag' : (days === 1 ? 'Morgen' : (days < 7 ? DAGEN_LANG[dow(nx.Datum)] : 'Over ' + days + ' dagen'));
+    var mates = shiftsOn(nx.Datum).filter(function (s) { return s.Naam !== me; });
+    var nr = role(nx.Rol);
+    h += '<div class="lg:col-span-3 card p-4 sm:p-5 bg-black text-white" style="background:#000">' +
+      '<div class="text-xs font-bold uppercase tracking-wide text-white/50">Je volgende dienst</div>' +
+      '<div class="flex items-end justify-between gap-3 mt-1"><div><div class="text-2xl sm:text-3xl font-extrabold capitalize">' + when + '</div>' +
+      '<div class="text-white/70 text-sm mt-0.5">' + (function (t) { return t.charAt(0).toUpperCase() + t.slice(1); })(DAGEN_LANG[dow(nx.Datum)] + ' ' + pd(nx.Datum).getUTCDate() + ' ' + MAANDEN_LANG[pd(nx.Datum).getUTCMonth()].toLowerCase()) + '</div></div>' +
+      '<button class="btn bg-white text-black shrink-0 px-4" onclick="openShift(\'' + nx.Id + '\')">Ruilen</button></div>' +
+      '<div class="mt-3 flex items-center gap-2 font-semibold"><span class="role-dot" style="background:' + esc(nr.Kleur) + '"></span>' + esc(nr.Naam) + (nx.Notitie ? '<span class="text-white/60 font-normal">· ' + esc(nx.Notitie) + '</span>' : '') + '</div>' +
+      (mates.length ? '<div class="mt-3 flex flex-wrap items-center gap-1.5"><span class="text-xs text-white/50 mr-1">Samen met</span>' + mates.map(function (s) { return '<span class="pill" style="background:rgba(255,255,255,.12);color:#fff" title="' + esc(role(s.Rol).Naam) + '"><span class="role-dot" style="background:' + esc(role(s.Rol).Kleur) + '"></span>' + esc(s.Naam) + '</span>'; }).join('') + '</div>' : '<div class="mt-3 text-xs text-white/50">Nog niemand anders ingepland</div>') +
+      '</div>';
+  }
+  h += '<div class="lg:col-span-2 card p-4 sm:p-5">' +
     '<div class="flex items-center justify-between mb-2"><h2 class="text-lg font-extrabold text-gray-900">Mijn diensten</h2><span class="text-xs text-gray-400">komende 3 maanden</span></div>';
   if (!mine.length) h += '<p class="text-sm text-gray-500 py-6 text-center">Je staat nog niet ingepland.</p>';
   var lastW = '';
@@ -836,6 +869,12 @@ function delNote(id, btn) {
 }
 
 /* ---- week kopiëren / mailen ---- */
+function openWeekMenu() {
+  var it = function (fn, icon, t, sub) { return '<button class="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-gray-50 text-left" onclick="closeSheet();' + fn + '"><span class="w-10 h-10 rounded-full bg-gray-100 grid place-items-center text-lg shrink-0">' + icon + '</span><span><span class="block font-bold text-gray-900">' + t + '</span><span class="block text-sm text-gray-500">' + sub + '</span></span></button>'; };
+  openSheet(sheetHead('Week ' + weekNr(S.week), nl(S.week) + ' – ' + nl(addD(S.week, 6))) + '<div class="space-y-1">' +
+    it('openMailWeek()', '✉️', 'Rooster mailen', 'Iedereen krijgt zijn diensten van deze week') +
+    it('copyWeek()', '⧉', 'Kopieer naar volgende week', 'Alle diensten naar week ' + weekNr(addD(S.week, 7))) + '</div>');
+}
 function copyWeek() {
   var to = addD(S.week, 7);
   if (!confirm('Alle diensten van week ' + weekNr(S.week) + ' kopiëren naar week ' + weekNr(to) + '?\nBestaande diensten blijven staan.')) return;
