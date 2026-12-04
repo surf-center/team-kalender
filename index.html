@@ -842,7 +842,6 @@ function openNote(id, nt, day) {
     '<div id="ntWho" class="' + (type === 'afwezig' && mgr ? '' : 'hidden') + '"><span class="lbl">Wie</span>' + nameChips(n && n.Naam ? [n.Naam] : [], false) + '</div>' +
     '<div class="grid grid-cols-2 gap-2"><div><label class="lbl">Datum</label><input id="ntD" type="date" class="fld" value="' + (n ? n.Datum : day ? day : (S.view === 'week' ? (S.week <= todayStr() && todayStr() <= addD(S.week, 6) ? todayStr() : S.week) : todayStr())) + '"></div>' +
     (n ? '' : '<div><label class="lbl" id="ntEL">t/m (optioneel)</label><input id="ntE" type="date" class="fld"></div>') + '</div>' +
-    (n ? '' : '<div id="ntRepW" class="' + (type === 'dicht' ? '' : 'hidden') + '"><span class="lbl">Hoe vaak</span><div class="seg" id="ntRep"><button type="button" class="on" data-r="1" onclick="ntRep(this)">Eenmalig / aaneengesloten</button><button type="button" data-r="7" onclick="ntRep(this)">Elke week</button></div></div>') +
     '<div><label class="lbl" id="ntTL">' + (type === 'dicht' ? 'Reden (optioneel)' : 'Tekst') + '</label><input id="ntT" class="fld" maxlength="80" placeholder="' + (type === 'afwezig' ? 'bijv. vakantie' : (type === 'dicht' ? 'bijv. Kerst' : 'bijv. Black Friday')) + '" value="' + esc(n ? (type === 'dicht' ? n.Tekst.replace(/^gesloten\s*[–-]?\s*/i, '') : n.Tekst) : '') + '"></div>' +
     '<p id="ntDichtHint" class="text-xs text-gray-500 ' + (type === 'dicht' ? '' : 'hidden') + '">De dag wordt grijs als <b>Gesloten</b> getoond in week en maand. Diensten op die dag blijven staan.</p>' +
     '<div class="flex gap-2">' + (n ? '<button class="btn btn-light text-red-600" onclick="delNote(\'' + n.Id + '\',this)">Verwijderen</button>' : '') +
@@ -902,6 +901,59 @@ function saveNote(id, btn) {
   })
     .catch(function (er) { busy(btn, false); toast(er.message); });
 }
+/* ---- dagen dicht zetten (eenmalig of elke week) ---- */
+function openDicht() {
+  var td = todayStr();
+  var h = sheetHead('Dagen dicht', 'Diensten op die dagen blijven gewoon staan') + '<div class="space-y-3">' +
+    '<div class="seg" id="dzRep"><button type="button" class="on" data-r="1" onclick="dzRep(this)">Eenmalig</button><button type="button" data-r="7" onclick="dzRep(this)">Elke week</button></div>' +
+    '<div id="dzDagenW" class="hidden"><span class="lbl">Welke dag(en)</span><div class="grid grid-cols-7 gap-1" id="dzDagen">' + [1, 2, 3, 4, 5, 6, 0].map(function (i) { return '<button type="button" class="chip justify-center px-0" data-d="' + i + '" onclick="this.classList.toggle(\'on\');dzSum()">' + DAGEN[i] + '</button>'; }).join('') + '</div></div>' +
+    '<div class="grid grid-cols-2 gap-2"><div><label class="lbl" id="dzDL">Datum</label><input id="dzD" type="date" class="fld" value="' + td + '" oninput="dzSum()"></div>' +
+    '<div><label class="lbl" id="dzEL">t/m (optioneel)</label><input id="dzE" type="date" class="fld" oninput="dzSum()"></div></div>' +
+    '<div><label class="lbl">Reden (optioneel)</label><input id="dzT" class="fld" maxlength="60" placeholder="bijv. Kerst"></div>' +
+    '<p id="dzSum" class="text-sm text-gray-500"></p>' +
+    '<button class="btn btn-dark w-full" onclick="saveDicht(this)">Dicht zetten</button></div>';
+  openSheet(h); dzSum();
+}
+function dzRep(b) {
+  document.querySelectorAll('#dzRep button').forEach(function (x) { x.classList.toggle('on', x === b); });
+  var wk = b.dataset.r === '7';
+  $('dzDagenW').classList.toggle('hidden', !wk);
+  $('dzDL').textContent = wk ? 'Vanaf' : 'Datum';
+  $('dzEL').textContent = wk ? 't/m' : 't/m (optioneel)';
+  $('dzT').placeholder = wk ? 'bijv. winterseizoen' : 'bijv. Kerst';
+  if (wk && !$('dzE').value) $('dzE').value = monthEnd(addM(ym($('dzD').value || todayStr()), 3));
+  dzSum();
+}
+function dzDates() {
+  var wk = document.querySelector('#dzRep .on').dataset.r === '7';
+  var d = $('dzD').value, e = $('dzE').value, out = [];
+  if (!d) return out;
+  if (!wk) { if (!e || e < d) return [d]; for (var x = d; x <= e; x = addD(x, 1)) out.push(x); return out; }
+  var ds = [].map.call(document.querySelectorAll('#dzDagen .on'), function (b) { return +b.dataset.d; });
+  if (!ds.length || !e || e < d) return out;
+  for (var y = d; y <= e; y = addD(y, 1)) if (ds.indexOf(dow(y)) >= 0) out.push(y);
+  return out;
+}
+function dzSum() {
+  var ds = dzDates(), wk = document.querySelector('#dzRep .on').dataset.r === '7';
+  var el = $('dzSum');
+  if (!ds.length) { el.textContent = wk ? 'Kies de dag(en) en tot wanneer.' : ''; return; }
+  var dn = [].map.call(document.querySelectorAll('#dzDagen .on'), function (b) { return DAGEN_LANG[+b.dataset.d]; });
+  el.innerHTML = (wk ? 'Elke ' + dn.join(' en ') + ' van ' + nl(ds[0]) + ' t/m ' + nl($('dzE').value) : (ds.length > 1 ? nl(ds[0]) + ' t/m ' + nl(ds[ds.length - 1]) : nl(ds[0]))) + ' · <b>' + ds.length + (ds.length === 1 ? ' dag' : ' dagen') + '</b> dicht';
+}
+function saveDicht(btn) {
+  var ds = dzDates();
+  if (!ds.length) return toast(document.querySelector('#dzRep .on').dataset.r === '7' ? 'Kies de dag(en) en tot wanneer' : 'Kies een datum');
+  if (ds.length > 120) return toast('Te veel dagen (max 120)');
+  var t = $('dzT').value.trim(), tekst = 'Gesloten' + (t ? ' – ' + t : '');
+  busy(btn, true);
+  var chunks = []; for (var i = 0; i < ds.length; i += 60) chunks.push(ds.slice(i, i + 60));
+  chunks.reduce(function (p, c) {
+    return p.then(function () { return api('saveNote', { note: { Id: '', Datum: c[0], Type: 'winkel', Naam: '', Tekst: tekst }, dates: c }).then(must).then(function (r) { (r.notes || [r.note]).forEach(function (n) { S.notities[n.Id] = n; }); }); });
+  }, Promise.resolve()).then(function () {
+    busy(btn, false); closeSheet(); render(); toast(ds.length + (ds.length === 1 ? ' dag' : ' dagen') + ' dicht gezet');
+  }).catch(function (er) { busy(btn, false); toast(er.message); });
+}
 function delNote(id, btn) {
   act(btn, api('deleteNote', { id: id }), 'Verwijderd').then(function () { delete S.notities[id]; if (S.afwezigAlle) delete S.afwezigAlle[id]; closeSheet(); render(); });
 }
@@ -912,7 +964,7 @@ function openWeekMenu() {
   openSheet(sheetHead('Week ' + weekNr(S.week), nl(S.week) + ' – ' + nl(addD(S.week, 6))) + '<div class="space-y-1">' +
     it('openMailWeek()', '✉️', 'Rooster mailen', 'Iedereen krijgt zijn diensten van deze week') +
     it('copyWeek()', '⧉', 'Kopieer naar volgende week', 'Alle diensten naar week ' + weekNr(addD(S.week, 7))) +
-    it('openNote(null,\'dicht\')', '🔒', 'Dagen dicht zetten', 'Periode of elke week, bijv. winterseizoen') + '</div>');
+    it('openDicht()', '🔒', 'Dagen dicht zetten', 'Periode of elke week, bijv. winterseizoen') + '</div>');
 }
 function copyWeek() {
   var to = addD(S.week, 7);
