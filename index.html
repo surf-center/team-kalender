@@ -2,7 +2,7 @@
 <html lang="nl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, viewport-fit=cover" />
   <title>Surfcenter Team Kalender</title>
   <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
   <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png">
@@ -14,6 +14,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
+    html, button, a, input, select { touch-action: manipulation; }
     body { font-family: 'Poppins', sans-serif; background-color: #f3f4f6; -webkit-tap-highlight-color: transparent; }
     .fld { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid #d1d5db; background: #fff; font-size: 16px; }
     .fld:focus { outline: none; box-shadow: 0 0 0 2px #111827; border-color: #111827; }
@@ -56,14 +57,14 @@
     .tabbadge { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: #f59e0b; color: #fff; font-size: 11px; font-weight: 700; margin-left: 2px; vertical-align: 1px; }
     @media (max-width: 639px) { #tabs button { position: relative; } .tabbadge { position: absolute; top: 2px; right: 2px; min-width: 16px; height: 16px; font-size: 10px; margin: 0; } }
     .pill.swap { box-shadow: inset 0 0 0 1.5px #f59e0b; }
-    .role-dot { width: 10px; height: 10px; border-radius: 999px; flex-shrink: 0; }
-    .slot { display: flex; align-items: flex-start; gap: 8px; padding: 7px 4px; border-top: 1px solid #f3f4f6; }
+    .role-dot { width: 8px; height: 8px; border-radius: 999px; flex-shrink: 0; }
+    .slot { display: flex; align-items: flex-start; gap: 8px; padding: 5px 4px; }
     .slot:first-child { border-top: 0; }
-    .slot-role { font-size: 12px; font-weight: 600; color: #6b7280; width: 104px; flex-shrink: 0; padding-top: 5px; display: flex; gap: 6px; align-items: flex-start; line-height: 1.3; }
+    .slot-role { font-size: 12px; font-weight: 500; color: #9ca3af; width: 104px; flex-shrink: 0; padding-top: 5px; display: flex; gap: 6px; align-items: flex-start; line-height: 1.3; }
     .slot-role .role-dot { margin-top: 3px; }
     @media (min-width: 900px) { .wk.wk { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; } .wk > .card { padding: 10px 8px; } .wk .slot { flex-direction: column; gap: 4px; padding: 6px 2px; } .wk .slot-role { width: auto; padding-top: 0; } .wk .pill { padding: 2px 8px; font-size: 12.5px; } }
-    .addbtn { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 28px; border-radius: 999px; border: 1px dashed #d1d5db; color: #9ca3af; font-size: 16px; font-weight: 700; padding: 0 8px; }
-    .addbtn:hover { border-color: #6b7280; color: #374151; }
+    .addbtn { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; border-radius: 999px; background: #f9fafb; color: #c4c8ce; font-size: 15px; font-weight: 600; padding: 0 7px; }
+    .addbtn:hover { background: #f3f4f6; color: #374151; }
     .today { box-shadow: 0 0 0 2px #000, 0 10px 25px -10px rgba(0,0,0,.12); }
     .past { opacity: .6; }
     #sheetWrap { position: fixed; inset: 0; z-index: 50; display: none; }
@@ -506,7 +507,7 @@ function dayCard(d, td) {
   var st = dayState(d), closed = st.closeNotes.length > 0;
   var h = '<div id="d-' + d + '" class="card p-3 scroll-mt-3 ' + (d === td ? 'today ' : '') + (d < td ? 'past' : '') + '">' +
     '<div class="flex flex-wrap items-baseline justify-between gap-x-2 px-1 mb-1"><div class="font-extrabold text-gray-900 capitalize">' + DAGEN_LANG[dow(d)] + '</div>' +
-    '<div class="flex items-center gap-2">' + (isMgr() && d >= td ? '<button class="text-[11px] font-bold rounded-full px-2 py-0.5 ' + (st.closed ? 'bg-gray-900 text-white' : 'bg-green-100 text-green-800') + '" onclick="toggleDag(\'' + d + '\',this)" title="Tik om winkel open/dicht te zetten">' + (st.closed ? 'Dicht' : 'Open') + '</button>' : '') +
+    '<div class="flex items-center gap-2">' + (isMgr() && d >= td ? '<button class="text-[11px] font-semibold rounded-full px-2 py-0.5 inline-flex items-center gap-1 ' + (st.closed ? 'bg-gray-100 text-gray-500' : 'text-gray-500 border border-gray-200') + '" onclick="toggleDag(\'' + d + '\',this)" title="Tik om winkel open/dicht te zetten"><span class="w-1.5 h-1.5 rounded-full ' + (st.closed ? 'bg-gray-400' : 'bg-green-500') + '"></span>' + (st.closed ? 'Dicht' : 'Open') + '</button>' : '') +
     '<div class="text-sm text-gray-500 font-semibold">' + pd(d).getUTCDate() + ' ' + MAANDEN[pd(d).getUTCMonth()] + '</div></div></div>';
   if (stdDicht(d) && !closed) h += st.openNotes.length ? '<div class="text-[11px] font-semibold text-green-700 px-1 mb-1">Winkel open</div>' : '<div class="text-[11px] font-semibold text-gray-400 px-1 mb-1">Winkel dicht</div>';
   notes.filter(function (n) { return n.Type !== 'afwezig' && !isOpenNote(n); }).forEach(function (n) {
@@ -836,6 +837,7 @@ function ntRep(b) {
   document.querySelectorAll('#ntRep button').forEach(function (x) { x.classList.toggle('on', x === b); });
   var wk = b.dataset.r === '7';
   $('ntEL').textContent = wk ? 'Herhalen t/m' : 't/m (optioneel)';
+  if ($('sheet').dataset.type === 'dicht') $('ntT').placeholder = wk ? 'bijv. winterseizoen' : 'bijv. Kerst';
   if (wk && !$('ntE').value) $('ntE').value = monthEnd(ym($('ntD').value || todayStr()));
   $('ntDichtHint').innerHTML = wk ? 'Bijv. elke <b>dinsdag</b> dicht t/m eind maart: kies de eerste dinsdag als datum. Elke dag staat dan los en kun je apart weghalen.' : 'De dag wordt grijs als <b>Gesloten</b> getoond in week en maand. Diensten op die dag blijven staan.';
 }
