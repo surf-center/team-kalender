@@ -33,6 +33,8 @@
     .pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; background: #f3f4f6; color: #111827; line-height: 1.5; }
     .pill.me { background: #000; color: #fff; }
     .pill.vrij { background: #fff; color: #6b7280; box-shadow: inset 0 0 0 1px #e5e7eb; }
+    .nb { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; background: #f9fafb; border-radius: 10px; padding: 5px 8px; margin: 2px 0 6px; }
+    .nb-lbl { font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #9ca3af; margin-right: 2px; }
     .slot-sep { display: flex; align-items: center; gap: 8px; margin: 6px 4px 2px; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #9ca3af; }
     .slot-sep::before, .slot-sep::after { content: ''; flex: 1; border-top: 1px dashed #d1d5db; }
     .slot-sep + .slot { border-top: 0; }
@@ -330,7 +332,8 @@ function setView(v) { S.view = v; localStorage.setItem('tk-view', v); render(); 
 function renderToolbar() {
   var t = '';
   if (S.view === 'week' && isMgr()) {
-    t = '<button class="btn btn-light whitespace-nowrap" onclick="openNote()">+ Notitie</button>' +
+    t = '<div class="seg shrink-0" title="Inplannen toont alle rollen met + om iemand in te plannen"><button class="px-3 ' + (S.showEmpty ? '' : 'on') + '" onclick="toggleEmpty(false)">Bekijken</button><button class="px-3 ' + (S.showEmpty ? 'on' : '') + '" onclick="toggleEmpty(true)">✎ Inplannen</button></div>' +
+      '<button class="btn btn-light whitespace-nowrap" onclick="openNote()">+ Notitie</button>' +
       '<button class="btn btn-light whitespace-nowrap" onclick="copyWeek()">Kopieer naar volgende week</button>' +
       '<button class="btn btn-dark whitespace-nowrap" onclick="openMailWeek()">Rooster mailen</button>';
   }
@@ -474,7 +477,6 @@ function renderWeek() {
     '<div class="text-xs text-gray-500">' + pd(w).getUTCDate() + ' ' + MAANDEN[pd(w).getUTCMonth()] + ' – ' + pd(end).getUTCDate() + ' ' + MAANDEN[pd(end).getUTCMonth()] + ' ' + pd(end).getUTCFullYear() + '</div></div>' +
     '<button class="btn btn-light w-11 px-0" onclick="moveWeek(1)" aria-label="Volgende week">›</button>' +
     (monday(td) !== w ? '<button class="btn btn-ghost text-sm" onclick="goToday()">Vandaag</button>' : '') + '</div>';
-  if (isMgr()) head += '<label class="flex items-center gap-2 text-xs text-gray-500 mb-3 justify-end"><input type="checkbox" ' + (S.showEmpty ? 'checked' : '') + ' onchange="toggleEmpty(this.checked)" class="accent-black"> Lege rollen tonen</label>';
   var days = [];
   for (var i = 0; i < 7; i++) days.push(addD(w, i));
   var cards = days.map(function (d) { return dayCard(d, td); }).join('');
@@ -495,16 +497,17 @@ function dayCard(d, td) {
     h += '<button class="w-full text-left text-xs font-bold rounded-lg px-2 py-1.5 mb-1 ' + (closed ? 'bg-gray-900 text-white' : 'bg-amber-100 text-amber-900') + '" ' + (isMgr() ? 'onclick="openNote(\'' + n.Id + '\')"' : '') + '>' + esc(n.Tekst) + '</button>';
   });
   var abs = notes.filter(function (n) { return n.Type === 'afwezig' && (n.Status !== 'afgewezen' || isMgr() || n.Naam === me); });
-  // vrij/afwezig: eigen rij onderaan, onder Remote
+  // niet beschikbaar (vakantie/ziek/aanvraag) bovenaan; door manager gegeven 'vrij' onderaan onder Remote
+  var isVrij = function (n) { return /^\s*vrij\s*$/i.test(n.Tekst || ''); };
+  var absPill = function (n) {
+    var can = isMgr() || n.Naam === me;
+    var cls = 'pill vrij' + (n.Status === 'afgewezen' ? ' line-through opacity-60' : '');
+    return '<button class="' + cls + '" title="' + esc(n.Tekst + ' · ' + absLabel(n)) + '"' + (can ? ' onclick="openNote(\'' + n.Id + '\')"' : '') + '>' + esc(n.Naam || n.Tekst) + absMark(n) + '</button>';
+  };
+  var nb = abs.filter(function (n) { return !isVrij(n); }), vr = abs.filter(isVrij);
+  if (nb.length) h += '<div class="nb"><span class="nb-lbl">Niet beschikbaar</span>' + nb.map(absPill).join('') + '</div>';
   var vrij = '';
-  if (abs.length || (isMgr() && d >= td && S.showEmpty)) {
-    vrij = '<div class="slot-sep">Vrij</div><div class="slot"><div class="flex flex-wrap gap-1.5 flex-1">' + abs.map(function (n) {
-      var can = isMgr() || n.Naam === me;
-      var lbl = esc(n.Naam || n.Tekst) + absMark(n);
-      var cls = 'pill vrij' + (n.Status === 'afgewezen' ? ' line-through opacity-60' : '');
-      return '<button class="' + cls + '" title="' + esc(n.Tekst + ' · ' + absLabel(n)) + '"' + (can ? ' onclick="openNote(\'' + n.Id + '\')"' : '') + '>' + lbl + '</button>';
-    }).join('') + (isMgr() && d >= td ? '<button class="addbtn" onclick="openVrij(\'' + d + '\')" aria-label="Vrij geven">+</button>' : '') + '</div></div>';
-  }
+  if (vr.length || (isMgr() && d >= td && S.showEmpty)) vrij = '<div class="slot-sep">Vrij</div><div class="slot"><div class="flex flex-wrap gap-1.5 flex-1">' + vr.map(absPill).join('') + (isMgr() && d >= td ? '<button class="addbtn" onclick="openVrij(\'' + d + '\')" aria-label="Vrij geven">+</button>' : '') + '</div></div>';
   var rows = '', sepDone = false;
   S.rollen.filter(function (r) { return !isRemote(r); }).concat(S.rollen.filter(isRemote)).forEach(function (r) {
     var ss = shifts.filter(function (s) { return s.Rol === r.Id; });
@@ -529,7 +532,7 @@ function dayCard(d, td) {
 }
 function moveWeek(n) { S.week = addD(S.week, 7 * n); S._scrolled = 1; renderWeek(); refresh(); }
 function goToday() { S.week = monday(todayStr()); S._scrolled = 0; renderWeek(); refresh(); }
-function toggleEmpty(v) { S.showEmpty = v; localStorage.setItem('tk-empty', v ? '1' : '0'); renderWeek(); }
+function toggleEmpty(v) { S.showEmpty = v; localStorage.setItem('tk-empty', v ? '1' : '0'); render(); }
 
 /* ---- mijn ---- */
 function renderMine() {
