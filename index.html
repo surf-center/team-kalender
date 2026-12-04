@@ -26,6 +26,7 @@
     .card { background: #fff; border-radius: 16px; box-shadow: 0 10px 25px -10px rgba(0,0,0,.12); }
     .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; background: #e5e7eb; padding: 4px; border-radius: 12px; }
     .seg button { min-height: 38px; border-radius: 9px; font-size: 13px; font-weight: 700; color: #4b5563; }
+    #tabs { grid-template-columns: 52px; }
     .seg button.on { background: #fff; color: #111827; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
     .chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; min-height: 36px; border-radius: 999px; border: 1px solid #d1d5db; font-size: 14px; font-weight: 600; background: #fff; color: #111827; }
     .chip.on { background: #000; color: #fff; border-color: #000; }
@@ -169,7 +170,7 @@ function must(r) {
 var S = {
   token: localStorage.getItem('tk-token') || '',
   me: null, team: [], teamAll: [], rollen: [], diensten: {}, notities: {}, ruil: [], icsToken: '',
-  months: {}, view: localStorage.getItem('tk-view') || 'week', week: monday(todayStr()), month: ym(todayStr()),
+  months: {}, view: localStorage.getItem('tk-view') || 'mijn', week: monday(todayStr()), month: ym(todayStr()),
   showEmpty: localStorage.getItem('tk-empty') !== '0'
 };
 
@@ -302,10 +303,10 @@ window.addEventListener('hashchange', function () { if (S.me) { var h = parseHas
 function render() {
   $('who').innerHTML = '<span class="hidden sm:inline">' + esc(S.me.naam) + (isMgr() ? ' · manager' : '') + '</span>' +
     '<button class="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold" onclick="openProfile()" title="Profiel">' + esc(S.me.naam.charAt(0)) + '</button>';
-  var tabs = [['week', 'Week'], ['mijn', '<span class="xl:hidden">Mijn</span><span class="hidden xl:inline">Mijn diensten</span>'], ['maand', 'Maand']];
+  var tabs = [['mijn', '<svg class="mx-auto" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg><span class="sr-only">Mijn diensten</span>'], ['week', 'Week'], ['maand', 'Maand']];
   var nOpen = absGroups().length;
   if (isMgr()) { tabs.push(['afwezig', 'Aanvragen' + (nOpen ? ' <span class="tabbadge">' + nOpen + '</span>' : '')]); tabs.push(['team', 'Team']); } else if (S.view === 'team' || S.view === 'afwezig') S.view = 'week';
-  $('tabs').innerHTML = tabs.map(function (t) { return '<button class="' + (S.view === t[0] ? 'on' : '') + '" onclick="setView(\'' + t[0] + '\')">' + t[1] + '</button>'; }).join('');
+  $('tabs').innerHTML = tabs.map(function (t) { return '<button class="' + (S.view === t[0] ? 'on' : '') + '" onclick="setView(\'' + t[0] + '\')"' + (t[0] === 'mijn' ? ' title="Mijn diensten"' : '') + '>' + t[1] + '</button>'; }).join('');
   renderToolbar(); renderSwaps();
   ({ week: renderWeek, mijn: renderMine, maand: renderMonth, team: renderTeam, afwezig: renderAbsence })[S.view]();
 }
