@@ -34,9 +34,8 @@
     .slot-sep { display: flex; align-items: center; gap: 8px; margin: 6px 4px 2px; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #9ca3af; }
     .slot-sep::before, .slot-sep::after { content: ''; flex: 1; border-top: 1px dashed #d1d5db; }
     .slot-sep + .slot { border-top: 0; }
-    .mday.std { background: #f3f4f6; color: #9ca3af; }
-    .mday .mopen { font-size: 9px; font-weight: 700; color: #16a34a; line-height: 1; }
-    .mday .mdicht { font-size: 9px; font-weight: 700; color: #dc2626; line-height: 1; }
+    .mday.dicht .num { text-decoration: line-through; text-decoration-thickness: 2px; color: #9ca3af; }
+    .mday.dicht.me .num { color: #fff; }
     .tabbadge { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: #f59e0b; color: #fff; font-size: 11px; font-weight: 700; margin-left: 2px; vertical-align: 1px; }
     @media (max-width: 639px) { #tabs button { position: relative; } .tabbadge { position: absolute; top: 2px; right: 2px; min-width: 16px; height: 16px; font-size: 10px; margin: 0; } }
     .pill.swap { box-shadow: inset 0 0 0 1.5px #f59e0b; }
@@ -531,10 +530,8 @@ function renderMine() {
   });
   h += '</div><div class="space-y-3">';
   h += '<div class="card p-4 sm:p-5"><h3 class="font-extrabold text-gray-900">In je agenda</h3><p class="text-sm text-gray-500 mt-1 mb-3">Je diensten automatisch in je telefoon-agenda, altijd up-to-date.</p>' +
-    '<div class="grid gap-2"><a class="btn btn-dark" href="' + esc(icsUrl(true)) + '">iPhone / Mac agenda</a>' +
-    '<a class="btn btn-light" target="_blank" rel="noopener" href="' + esc(googleCalUrl()) + '">Google Agenda</a>' +
-    '<button class="btn btn-ghost text-sm" onclick="copyIcs()">Link kopiëren (Outlook)</button>' +
-    '<button class="btn btn-ghost text-sm" onclick="downloadIcs()">Download .ics</button></div></div>';
+    '<button class="btn btn-dark w-full flex items-center justify-center gap-2" onclick="addToCalendar()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M12 14v4M10 16h4"/></svg>Zet in je agenda</button>' +
+    '<button class="block mx-auto mt-2 text-xs text-gray-400 underline" onclick="copyIcs()">Werkt het niet? Kopieer de agenda-link</button></div>';
   h += '<div class="card p-4 sm:p-5"><div class="flex items-center justify-between"><h3 class="font-extrabold text-gray-900">Afwezig</h3><button class="btn btn-light text-sm" onclick="openAbsence()">+ Melden</button></div>' +
     (abs.length ? '<div class="mt-2">' + abs.map(function (n) { return '<button class="w-full flex justify-between py-2 border-t border-gray-100 text-sm" onclick="openNote(\'' + n.Id + '\')"><span class="font-semibold">' + esc(nl(n.Datum)) + '</span><span class="text-gray-500 truncate ml-3">' + esc(n.Tekst) + ' · <span class="' + absCls(n) + '">' + absLabel(n) + '</span></span></button>'; }).join('') + '</div>'
       : '<p class="text-sm text-gray-500 mt-1">Vakantie of vrij? Vraag het hier aan, je manager keurt het goed.</p>') + '</div>';
@@ -559,14 +556,13 @@ function renderMonth() {
     var closed = inM && notesOn(d).some(function (n) { return n.Type !== 'afwezig' && /clos|dicht|gesloten/i.test(n.Tekst); });
     var cols = Array.from(new Set(ss.map(function (s) { return role(s.Rol).Kleur; }))).slice(0, 4);
     var std = inM && stdDicht(d);
-    h += '<button class="mday ' + (mine ? 'me ' : '') + (d === td ? 'tdy ' : '') + (std || closed ? 'std ' : '') + (inM ? '' : 'opacity-0 pointer-events-none') + '" onclick="jumpWeek(\'' + d + '\')">' +
+    h += '<button class="mday ' + (mine ? 'me ' : '') + (d === td ? 'tdy ' : '') + (std || closed ? 'dicht ' : '') + (inM ? '' : 'opacity-0 pointer-events-none') + '" onclick="jumpWeek(\'' + d + '\')"' + (std || closed ? ' title="Winkel dicht"' : '') + '>' +
       '<span class="num">' + pd(d).getUTCDate() + '</span>' +
-      (inM ? (closed ? '<span class="mdicht">dicht</span>' : (std ? '' : '<span class="mopen">open</span>')) : '') +
       (closed ? '' : '<span class="mdots flex gap-0.5">' + cols.map(function (c) { return '<span class="w-1.5 h-1.5 rounded-full" style="background:' + esc(c) + '"></span>'; }).join('') + '</span>') +
       (ss.length ? '<span class="mcount text-[10px] text-gray-400 leading-none hidden sm:block">' + ss.length + ' ingepland</span>' : '') +
       (ss.length && !closed ? '<span class="mn">' + ss.slice().sort(function (a, b) { return S.rollen.indexOf(role(a.Rol)) - S.rollen.indexOf(role(b.Rol)); }).slice(0, 4).map(function (s) { return '<span' + (s.Naam === me ? ' class="mme"' : '') + '><i style="background:' + esc(role(s.Rol).Kleur) + '"></i>' + esc(s.Naam) + '</span>'; }).join('') + (ss.length > 4 ? '<span>+' + (ss.length - 4) + ' meer</span>' : '') + '</span>' : '') + '</button>';
   }
-  h += '</div><div class="flex items-center gap-4 mt-4 text-xs text-gray-500"><span class="flex items-center gap-1.5"><span class="w-4 h-4 rounded-full bg-black"></span>jij werkt</span><span class="flex items-center gap-1.5"><span class="w-4 h-4 rounded bg-gray-100 border border-gray-200"></span>winkel dicht (zo/ma)</span><span class="hidden sm:inline">Tik op een dag voor de week</span></div></div>';
+  h += '</div><div class="flex items-center gap-4 mt-4 text-xs text-gray-500"><span class="flex items-center gap-1.5"><span class="w-4 h-4 rounded-full bg-black"></span>jij werkt</span><span class="flex items-center gap-1.5"><span class="font-bold text-gray-400 line-through decoration-2">12</span>winkel dicht</span><span class="hidden sm:inline">Tik op een dag voor de week</span></div></div>';
   $('view').innerHTML = h;
 }
 function moveMonth(n) { S.month = addM(S.month, n); renderMonth(); refresh(); }
@@ -888,6 +884,12 @@ function icsUrl(webcal) {
   return webcal ? u.replace(/^https?:/, 'webcal:') : u;
 }
 function googleCalUrl() { return 'https://calendar.google.com/calendar/r?cid=' + encodeURIComponent(icsUrl(true)); }
+function addToCalendar() {
+  // abonnement: nieuwe en geruilde diensten komen er vanzelf bij
+  var ua = navigator.userAgent;
+  if (/Android/i.test(ua)) window.open(googleCalUrl(), '_blank');
+  else location.href = icsUrl(true);
+}
 function copyIcs() { navigator.clipboard.writeText(icsUrl(false)).then(function () { toast('Link gekopieerd – voeg toe als internetagenda'); }); }
 function downloadIcs() {
   var me = S.me.naam, td = todayStr();
