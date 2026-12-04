@@ -164,6 +164,7 @@ function absorb(r) {
   if (r.teamAll) S.teamAll = r.teamAll;
   if (r.rollen) S.rollen = r.rollen.filter(function (x) { return x.Actief !== 'nee'; });
   if (r.ruil) S.ruil = r.ruil;
+  if (r.afwezigOpen) S.afwezigOpen = r.afwezigOpen;
   if (r.icsToken !== undefined) S.icsToken = r.icsToken;
   (r.diensten || []).forEach(function (s) { S.diensten[s.Id] = s; });
   (r.notities || []).forEach(function (n) { S.notities[n.Id] = n; });
@@ -295,6 +296,29 @@ function renderToolbar() {
   $('toolbar').innerHTML = t;
 }
 
+/* ---- afwezigheid: status ---- */
+function absLabel(n) { return n.Status === 'aangevraagd' ? 'wacht op goedkeuring' : (n.Status === 'afgewezen' ? 'afgewezen' : 'goedgekeurd'); }
+function absCls(n) { return n.Status === 'aangevraagd' ? 'text-amber-600 font-semibold' : (n.Status === 'afgewezen' ? 'text-red-600 font-semibold' : 'text-green-700 font-semibold'); }
+function absMark(n) { return n.Status === 'aangevraagd' ? ' <span class="text-amber-600 font-bold">?</span>' : (n.Status === 'afgewezen' ? ' <span class="text-red-600 font-bold">✕</span>' : ' <span class="text-green-700 font-bold">✓</span>'); }
+function absGroups() {
+  // aaneengesloten aanvragen per persoon + tekst samenvoegen
+  var list = (S.afwezigOpen || []).filter(function (n) { return n.Status === 'aangevraagd'; }).slice().sort(function (a, b) { return (a.Naam + a.Datum) < (b.Naam + b.Datum) ? -1 : 1; });
+  var out = [];
+  list.forEach(function (n) {
+    var g = out[out.length - 1];
+    if (g && g.Naam === n.Naam && g.Tekst === n.Tekst && addD(g.tot, 1) === n.Datum) { g.tot = n.Datum; g.ids.push(n.Id); }
+    else out.push({ Naam: n.Naam, Tekst: n.Tekst, van: n.Datum, tot: n.Datum, ids: [n.Id] });
+  });
+  return out;
+}
+function approveAbs(ids, ok, btn) {
+  if (!ok && !confirm('Afwezigheid afwijzen? De medewerker krijgt een mail.')) return;
+  act(btn, api('approveAbsence', { ids: ids, ok: ok }), ok ? 'Goedgekeurd ✓' : 'Afgewezen').then(function (r) {
+    (r.notes || []).forEach(function (n) { S.notities[n.Id] = n; });
+    S.afwezigOpen = (S.afwezigOpen || []).filter(function (n) { return ids.indexOf(n.Id) < 0; });
+    render();
+  });
+}
 function renderSwaps() {
   var me = S.me.naam;
   var forMe = S.ruil.filter(function (r) { return r.Status === 'open' && r.Van !== me && (r.Naar === me || r.Naar === '*') && r.dienst; });
@@ -313,6 +337,14 @@ function renderSwaps() {
     h += '<div class="card p-4 flex items-center gap-3"><div class="flex-1 text-sm"><div class="font-bold text-gray-900">Wacht op ' + (r.Naar === '*' ? 'een collega' : esc(r.Naar)) + '</div>' +
       '<div class="text-gray-600">' + esc(nlLong(r.dienst.Datum)) + ' · ' + esc(role(r.dienst.Rol).Naam) + '</div></div>' +
       '<button class="btn btn-ghost text-sm" onclick="cancelSwap(\'' + r.Id + '\')">Intrekken</button></div>';
+  });
+  if (isMgr()) absGroups().forEach(function (g) {
+    var ids = JSON.stringify(g.ids).replace(/"/g, '&quot;');
+    h += '<div class="card p-4 border-l-4 border-sky-400 flex flex-col sm:flex-row sm:items-center gap-3">' +
+      '<div class="flex-1 text-sm"><div class="font-bold text-gray-900">' + esc(g.Naam) + ' vraagt afwezigheid aan</div>' +
+      '<div class="text-gray-600">' + esc(nlLong(g.van)) + (g.tot !== g.van ? ' t/m ' + esc(nlLong(g.tot)) : '') + ' · ' + esc(g.Tekst) + '</div></div>' +
+      '<div class="flex gap-2"><button class="btn btn-light flex-1" onclick="approveAbs(' + ids + ',false,this)">Afwijzen</button>' +
+      '<button class="btn btn-dark flex-1" onclick="approveAbs(' + ids + ',true,this)">Goedkeuren</button></div></div>';
   });
   $('swaps').innerHTML = h;
 }
@@ -344,10 +376,11 @@ function dayCard(d, td) {
   notes.filter(function (n) { return n.Type !== 'afwezig'; }).forEach(function (n) {
     h += '<button class="w-full text-left text-xs font-bold rounded-lg px-2 py-1.5 mb-1 ' + (closed ? 'bg-gray-900 text-white' : 'bg-amber-100 text-amber-900') + '" ' + (isMgr() ? 'onclick="openNote(\'' + n.Id + '\')"' : '') + '>' + esc(n.Tekst) + '</button>';
   });
-  var abs = notes.filter(function (n) { return n.Type === 'afwezig'; });
+  var abs = notes.filter(function (n) { return n.Type === 'afwezig' && (n.Status !== 'afgewezen' || isMgr() || n.Naam === me); });
   if (abs.length) h += '<div class="text-xs text-gray-500 px-1 mb-1">Afwezig: ' + abs.map(function (n) {
     var can = isMgr() || n.Naam === me;
-    return can ? '<button class="underline decoration-dotted" onclick="openNote(\'' + n.Id + '\')">' + esc(n.Naam || n.Tekst) + '</button>' : esc(n.Naam || n.Tekst);
+    var lbl = esc(n.Naam || n.Tekst) + absMark(n);
+    return can ? '<button class="underline decoration-dotted" title="' + esc(n.Tekst + ' · ' + absLabel(n)) + '" onclick="openNote(\'' + n.Id + '\')">' + lbl + '</button>' : '<span title="' + esc(absLabel(n)) + '">' + lbl + '</span>';
   }).join(', ') + '</div>';
   var rows = '';
   S.rollen.forEach(function (r) {
@@ -400,8 +433,8 @@ function renderMine() {
     '<button class="btn btn-ghost text-sm" onclick="copyIcs()">Link kopiëren (Outlook)</button>' +
     '<button class="btn btn-ghost text-sm" onclick="downloadIcs()">Download .ics</button></div></div>';
   h += '<div class="card p-4 sm:p-5"><div class="flex items-center justify-between"><h3 class="font-extrabold text-gray-900">Afwezig</h3><button class="btn btn-light text-sm" onclick="openAbsence()">+ Melden</button></div>' +
-    (abs.length ? '<div class="mt-2">' + abs.map(function (n) { return '<button class="w-full flex justify-between py-2 border-t border-gray-100 text-sm" onclick="openNote(\'' + n.Id + '\')"><span class="font-semibold">' + esc(nl(n.Datum)) + '</span><span class="text-gray-500 truncate ml-3">' + esc(n.Tekst) + '</span></button>'; }).join('') + '</div>'
-      : '<p class="text-sm text-gray-500 mt-1">Vakantie of vrij? Meld het hier, je manager krijgt een mail.</p>') + '</div>';
+    (abs.length ? '<div class="mt-2">' + abs.map(function (n) { return '<button class="w-full flex justify-between py-2 border-t border-gray-100 text-sm" onclick="openNote(\'' + n.Id + '\')"><span class="font-semibold">' + esc(nl(n.Datum)) + '</span><span class="text-gray-500 truncate ml-3">' + esc(n.Tekst) + ' · <span class="' + absCls(n) + '">' + absLabel(n) + '</span></span></button>'; }).join('') + '</div>'
+      : '<p class="text-sm text-gray-500 mt-1">Vakantie of vrij? Vraag het hier aan, je manager keurt het goed.</p>') + '</div>';
   h += '</div></div>';
   $('view').innerHTML = h;
 }
@@ -511,7 +544,7 @@ function openNew(d, rol) {
     '<button class="btn btn-dark w-full" onclick="saveShift(\'\',this)">Inplannen</button></div>';
   openSheet(h);
   // afwezigen markeren
-  var abs = notesOn(d).filter(function (n) { return n.Type === 'afwezig'; }).map(function (n) { return n.Naam; });
+  var abs = notesOn(d).filter(function (n) { return n.Type === 'afwezig' && n.Status !== 'afgewezen'; }).map(function (n) { return n.Naam; });
   document.querySelectorAll('#nameChips .chip').forEach(function (c) { if (abs.indexOf(c.dataset.n) >= 0) { c.classList.add('line-through', 'opacity-50'); c.title = 'Afwezig'; } });
 }
 function saveShift(id, btn) {
@@ -532,7 +565,7 @@ function delShift(id, btn) {
 function openSwapForm(id) {
   var s = S.diensten[id], me = S.me.naam;
   var others = S.team.filter(function (m) { return m.Naam !== s.Naam && m.Actief !== false; });
-  var abs = notesOn(s.Datum).filter(function (n) { return n.Type === 'afwezig'; }).map(function (n) { return n.Naam; });
+  var abs = notesOn(s.Datum).filter(function (n) { return n.Type === 'afwezig' && n.Status !== 'afgewezen'; }).map(function (n) { return n.Naam; });
   var working = shiftsOn(s.Datum).map(function (x) { return x.Naam; });
   var h = sheetHead('Ruilen of weggeven', esc(nlLong(s.Datum)) + ' · ' + esc(role(s.Rol).Naam)) +
     '<div class="space-y-4"><div><span class="lbl">Aan wie vraag je het?</span><div class="flex flex-wrap gap-2" id="swTo">' +
@@ -637,9 +670,14 @@ function saveNote(id, btn) {
   var dates = [d];
   if (e && e > d) { for (var x = addD(d, 1); x <= e && dates.length < 62; x = addD(x, 1)) dates.push(x); }
   busy(btn, true);
-  dates.reduce(function (p, dd) {
-    return p.then(function () { return api('saveNote', { note: { Id: id || '', Datum: dd, Type: type, Naam: naam, Tekst: t } }).then(must).then(function (r) { S.notities[r.note.Id] = r.note; }); });
-  }, Promise.resolve()).then(function () { busy(btn, false); closeSheet(); render(); toast('Opgeslagen'); })
+  api('saveNote', { note: { Id: id || '', Datum: d, Type: type, Naam: naam, Tekst: t }, dates: dates }).then(must).then(function (r) {
+    (r.notes || [r.note]).forEach(function (n) {
+      S.notities[n.Id] = n;
+      if (isMgr() && S.afwezigOpen) S.afwezigOpen = S.afwezigOpen.filter(function (x) { return x.Id !== n.Id; });
+    });
+    busy(btn, false); closeSheet(); render();
+    toast(type === 'afwezig' && !isMgr() ? 'Aangevraagd – je manager krijgt een mail' : 'Opgeslagen');
+  })
     .catch(function (er) { busy(btn, false); toast(er.message); });
 }
 function delNote(id, btn) {
@@ -785,6 +823,7 @@ var Demo = {
               teamAll: me.manager ? db.team : undefined,
               diensten: db.diensten.filter(function (s) { return s.Datum >= q.from && s.Datum <= q.to; }),
               notities: db.notities.filter(function (n) { return n.Datum >= q.from && n.Datum <= q.to; }),
+              afwezigOpen: me.manager ? db.notities.filter(function (n) { return n.Type === 'afwezig' && n.Status === 'aangevraagd'; }) : undefined,
               ruil: db.ruil.map(function (r) { return Object.assign({}, r, { dienst: byId[r.DienstId] || null, terug: byId[r.TerugDienstId] || null }); })
             };
           case 'saveShift':
@@ -798,8 +837,15 @@ var Demo = {
           case 'saveNote':
             var n = Object.assign({}, q.note);
             if (!me.manager && (n.Type !== 'afwezig' || n.Naam !== me.naam)) throw 'Geen rechten';
-            if (n.Id) Object.assign(find(db.notities, n.Id), n); else { n.Id = uid(); db.notities.push(n); }
-            return { note: find(db.notities, n.Id) };
+            if (n.Type === 'afwezig') n.Status = me.manager ? 'ok' : 'aangevraagd';
+            if (n.Id) { Object.assign(find(db.notities, n.Id), n); return { note: find(db.notities, n.Id), notes: [find(db.notities, n.Id)] }; }
+            var made = (q.dates && q.dates.length ? q.dates : [n.Datum]).map(function (dd) { var x = Object.assign({}, n, { Id: uid(), Datum: dd }); db.notities.push(x); return x; });
+            if (!me.manager && n.Type === 'afwezig') mail_demo('managers', 'Afwezigheid aanvraag', me.naam);
+            return { note: made[0], notes: made };
+          case 'approveAbsence':
+            if (!me.manager) throw 'Alleen voor de manager';
+            var an = q.ids.map(function (i) { var x = find(db.notities, i); x.Status = q.ok ? 'ok' : 'afgewezen'; return x; });
+            return { notes: an };
           case 'deleteNote':
             db.notities = db.notities.filter(function (x) { return x.Id !== q.id; }); return {};
           case 'requestSwap':
