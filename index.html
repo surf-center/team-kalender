@@ -33,6 +33,7 @@
     .chip.on { background: #000; color: #fff; border-color: #000; }
     .pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; background: #f3f4f6; color: #111827; line-height: 1.5; }
     .pill.me { background: #000; color: #fff; }
+    .nxcard { box-shadow: inset 4px 0 0 var(--rc), 0 10px 25px -10px rgba(0,0,0,.12); }
     .wkhead { margin-bottom: 12px; }
     @media (max-width: 767px) {
       .wkhead { position: sticky; top: 0; z-index: 20; background: rgba(243,244,246,.94); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); margin: 0 -12px 10px; padding: 8px 12px; }
@@ -84,6 +85,7 @@
     .mday { aspect-ratio: 1 / 1; border-radius: 10px; padding: 4px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 13px; font-weight: 600; }
     .mday:hover { background: #f3f4f6; }
     .mday.me .num { background: #000; color: #fff; }
+    .mday.sel { background: #eef4fe; }
     .mday .num { width: 26px; height: 26px; border-radius: 999px; display: flex; align-items: center; justify-content: center; }
     .mday.tdy .num { box-shadow: 0 0 0 2px #000; }
     .mday .mn { display: none; }
@@ -239,6 +241,11 @@ function monthsForView() {
 function refresh(force) {
   return loadMonths(Array.from(new Set(monthsForView())), force).then(render).catch(function (e) { toast(e.message); });
 }
+function hhmm(t) { t = String(t || '').trim(); var m = t.match(/^(\d{1,2})[:.](\d{2})/); return m ? ('0' + m[1]).slice(-2) + ':' + m[2] : ''; }
+function shiftTimes(s) { var r = role(s.Rol); return { start: hhmm(s.Start) || hhmm(r.Start), eind: hhmm(s.Eind) || hhmm(r.Eind) }; }
+function timeLbl(s) { var t = shiftTimes(s); return t.start && t.eind ? t.start + '–' + t.eind : (t.start ? 'vanaf ' + t.start : ''); }
+function roleTimeLbl(r) { return hhmm(r.Start) && hhmm(r.Eind) ? hhmm(r.Start) + '–' + hhmm(r.Eind) : ''; }
+var SWAP_ICON = '<svg class="inline-block align-[-2px]" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4 3 8l4 4"/><path d="M3 8h13"/><path d="m17 12 4 4-4 4"/><path d="M21 16H8"/></svg>';
 function role(id) { return S.rollen.filter(function (r) { return r.Id === id; })[0] || { Id: id, Naam: id, Kort: id, Kleur: '#e5e7eb' }; }
 function shiftsOn(d) { return Object.values(S.diensten).filter(function (s) { return s.Datum === d; }); }
 function notesOn(d) { return Object.values(S.notities).filter(function (n) { return n.Datum === d; }); }
@@ -530,12 +537,12 @@ function dayCard(d, td) {
     var ss = shifts.filter(function (s) { return s.Rol === r.Id; });
     if (!ss.length && !(isMgr() && S.showEmpty)) return;
     if (isRemote(r) && !sepDone) { sepDone = true; if (rows) rows += '<div class="slot-sep">Remote</div>'; }
-    rows += '<div class="slot"><div class="slot-role"><span class="role-dot" style="background:' + esc(r.Kleur) + '"></span><span>' + esc(r.Kort || r.Naam) + '</span></div><div class="flex flex-wrap gap-1.5 flex-1">' +
+    rows += '<div class="slot"><div class="slot-role"><span class="role-dot" style="background:' + esc(r.Kleur) + '"></span><span>' + esc(r.Kort || r.Naam) + (roleTimeLbl(r) ? '<span class="block text-[10px] text-gray-400 font-normal">' + roleTimeLbl(r) + '</span>' : '') + '</span></div><div class="flex flex-wrap gap-1.5 flex-1">' +
       ss.map(function (s) {
         var sw = openSwapFor(s.Id);
         var cls = 'pill' + (s.Naam === me ? ' me' : '') + (sw ? ' swap' : '');
         var click = (s.Naam === me || isMgr()) ? ' onclick="openShift(\'' + s.Id + '\')"' : '';
-        return '<button class="' + cls + '"' + click + ' title="' + esc(r.Naam) + '">' + esc(s.Naam) + (s.Notitie ? '<span class="opacity-60 font-normal text-xs">' + esc(s.Notitie) + '</span>' : '') + (sw ? ' <span title="Ruilverzoek open">⇄</span>' : '') + '</button>';
+        return '<button class="' + cls + '"' + click + ' title="' + esc(r.Naam) + '">' + esc(s.Naam) + (timeLbl(s) && timeLbl(s) !== roleTimeLbl(r) ? '<span class="opacity-60 font-normal text-xs">' + timeLbl(s) + '</span>' : '') + (s.Notitie ? '<span class="opacity-60 font-normal text-xs">' + esc(s.Notitie) + '</span>' : '') + (sw ? ' <span title="Ruilverzoek open">' + SWAP_ICON + '</span>' : '') + '</button>';
       }).join('') +
       (isMgr() ? '<button class="addbtn" onclick="openNew(\'' + d + '\',\'' + r.Id + '\')" aria-label="Toevoegen">+</button>' : '') +
       '</div></div>';
@@ -564,14 +571,15 @@ function renderMine() {
     var when = days === 0 ? 'Vandaag' : (days === 1 ? 'Morgen' : (days < 7 ? DAGEN_LANG[dow(nx.Datum)] : 'Over ' + days + ' dagen'));
     var mates = shiftsOn(nx.Datum).filter(function (s) { return s.Naam !== me; });
     var nr = role(nx.Rol);
-    h += '<div class="lg:col-span-3 card p-4 sm:p-5 bg-black text-white" style="background:#000">' +
-      '<div class="text-xs font-bold uppercase tracking-wide text-white/50">Je volgende dienst</div>' +
-      '<div class="flex items-end justify-between gap-3 mt-1"><div><div class="text-2xl sm:text-3xl font-extrabold capitalize">' + when + '</div>' +
-      '<div class="text-white/70 text-sm mt-0.5">' + (function (t) { return t.charAt(0).toUpperCase() + t.slice(1); })(DAGEN_LANG[dow(nx.Datum)] + ' ' + pd(nx.Datum).getUTCDate() + ' ' + MAANDEN_LANG[pd(nx.Datum).getUTCMonth()].toLowerCase()) + '</div></div>' +
-      '<button class="btn bg-white text-black shrink-0 px-4" onclick="openShift(\'' + nx.Id + '\')">Ruilen</button></div>' +
-      '<div class="mt-3 flex items-center gap-2 font-semibold"><span class="role-dot" style="background:' + esc(nr.Kleur) + '"></span>' + esc(nr.Naam) + (nx.Notitie ? '<span class="text-white/60 font-normal">· ' + esc(nx.Notitie) + '</span>' : '') + '</div>' +
-      (mates.length ? '<div class="mt-3 flex flex-wrap items-center gap-1.5"><span class="text-xs text-white/50 mr-1">Samen met</span>' + mates.map(function (s) { return '<span class="pill" style="background:rgba(255,255,255,.12);color:#fff" title="' + esc(role(s.Rol).Naam) + '"><span class="role-dot" style="background:' + esc(role(s.Rol).Kleur) + '"></span>' + esc(s.Naam) + '</span>'; }).join('') + '</div>' : '<div class="mt-3 text-xs text-white/50">Nog niemand anders ingepland</div>') +
-      '</div>';
+    var tl = timeLbl(nx);
+    h += '<button class="lg:col-span-3 card p-4 sm:p-5 text-left w-full nxcard" style="--rc:#0066F0" onclick="openShift(\'' + nx.Id + '\')">' +
+      '<div class="text-xs font-bold uppercase tracking-wide text-gray-400">Je volgende dienst</div>' +
+      '<div class="flex items-end justify-between gap-3 mt-1"><div><div class="text-2xl sm:text-3xl font-extrabold text-gray-900">' + when + (tl ? ' <span class="text-gray-400 font-bold text-xl sm:text-2xl">' + tl + '</span>' : '') + '</div>' +
+      '<div class="text-gray-500 text-sm mt-0.5">' + (function (t) { return t.charAt(0).toUpperCase() + t.slice(1); })(DAGEN_LANG[dow(nx.Datum)] + ' ' + pd(nx.Datum).getUTCDate() + ' ' + MAANDEN_LANG[pd(nx.Datum).getUTCMonth()].toLowerCase()) + '</div></div>' +
+      '<svg class="shrink-0 text-gray-300 mb-1" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></div>' +
+      '<div class="mt-3 flex items-center gap-2 font-semibold text-gray-900"><span class="role-dot" style="background:#0066F0"></span>' + esc(nr.Naam) + (nx.Notitie ? '<span class="text-gray-400 font-normal">· ' + esc(nx.Notitie) + '</span>' : '') + '</div>' +
+      (mates.length ? '<div class="mt-3 flex flex-wrap items-center gap-1.5"><span class="text-xs text-gray-400 mr-1">Samen met</span>' + mates.map(function (s) { return '<span class="pill" title="' + esc(role(s.Rol).Naam) + '"><span class="role-dot" style="background:' + esc(role(s.Rol).Kleur) + '"></span>' + esc(s.Naam) + '</span>'; }).join('') + '</div>' : '<div class="mt-3 text-xs text-gray-400">Nog niemand anders ingepland</div>') +
+      '</button>';
   }
   h += '<div class="lg:col-span-2 card p-4 sm:p-5">' +
     '<div class="flex items-center justify-between mb-2"><h2 class="text-lg font-extrabold text-gray-900">Mijn diensten</h2><span class="text-xs text-gray-400">komende 3 maanden</span></div>';
@@ -583,14 +591,16 @@ function renderMine() {
     var r = role(s.Rol), sw = openSwapFor(s.Id);
     h += '<button class="w-full flex items-center gap-3 py-3 border-t border-gray-100 text-left" onclick="openShift(\'' + s.Id + '\')">' +
       '<div class="w-12 text-center shrink-0"><div class="text-xs text-gray-500 uppercase font-bold">' + DAGEN[dow(s.Datum)] + '</div><div class="text-xl font-extrabold text-gray-900 leading-tight">' + pd(s.Datum).getUTCDate() + '</div></div>' +
-      '<div class="flex-1 min-w-0"><div class="font-semibold text-gray-900 flex items-center gap-2"><span class="role-dot" style="background:' + esc(r.Kleur) + '"></span>' + esc(r.Naam) + '</div>' +
-      '<div class="text-sm text-gray-500">' + MAANDEN_LANG[pd(s.Datum).getUTCMonth()] + (s.Notitie ? ' · ' + esc(s.Notitie) : '') + (sw ? ' · <span class="text-amber-600 font-semibold">ruilverzoek open</span>' : '') + '</div></div>' +
-      '<span class="text-sm font-bold text-gray-900 shrink-0">Ruilen ›</span></button>';
+      '<div class="flex-1 min-w-0"><div class="font-semibold text-gray-900 flex items-center gap-2"><span class="role-dot" style="background:#0066F0"></span>' + esc(r.Naam) + '</div>' +
+      '<div class="text-sm text-gray-500">' + (timeLbl(s) || MAANDEN_LANG[pd(s.Datum).getUTCMonth()]) + (s.Notitie ? ' · ' + esc(s.Notitie) : '') + (sw ? ' · <span class="text-amber-600 font-semibold">ruilverzoek open</span>' : '') + '</div></div>' +
+      '<svg class="shrink-0 text-gray-300" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>';
   });
   h += '</div><div class="space-y-3">';
   h += '<div class="card p-4 sm:p-5"><h3 class="font-extrabold text-gray-900">In je agenda</h3><p class="text-sm text-gray-500 mt-1 mb-3">Je diensten automatisch in je telefoon-agenda, altijd up-to-date.</p>' +
     '<button class="btn btn-dark w-full flex items-center justify-center gap-2" onclick="addToCalendar()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M12 14v4M10 16h4"/></svg>Zet in je agenda</button>' +
     '<button class="block mx-auto mt-2 text-xs text-gray-400 underline" onclick="copyIcs()">Werkt het niet? Kopieer de agenda-link</button></div>';
+  h += '<div class="card p-4 sm:p-5"><h3 class="font-extrabold text-gray-900">Eenmalig toevoegen</h3><p class="text-sm text-gray-500 mt-1 mb-3">Je huidige diensten als bestand. Wijzigingen komen er niet vanzelf bij.</p>' +
+    '<button class="btn btn-light w-full flex items-center justify-center gap-2" onclick="downloadIcs()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>Download .ics</button></div>';
   h += '<div class="card p-4 sm:p-5"><div class="flex items-center justify-between"><h3 class="font-extrabold text-gray-900">Afwezig</h3><button class="btn btn-light text-sm" onclick="openAbsence()">+ Melden</button></div>' +
     (abs.length ? '<div class="mt-2">' + abs.map(function (n) { return '<button class="w-full flex justify-between py-2 border-t border-gray-100 text-sm" onclick="openNote(\'' + n.Id + '\')"><span class="font-semibold">' + esc(nl(n.Datum)) + '</span><span class="text-gray-500 truncate ml-3">' + esc(n.Tekst) + ' · <span class="' + absCls(n) + '">' + absLabel(n) + '</span></span></button>'; }).join('') + '</div>'
       : '<p class="text-sm text-gray-500 mt-1">Vakantie of vrij? Vraag het hier aan, je manager keurt het goed.</p>') + '</div>';
@@ -601,6 +611,7 @@ function renderMine() {
 /* ---- maand ---- */
 function renderMonth() {
   var m = S.month, first = m + '-01', td = todayStr(), me = S.me.naam;
+  var sel = S.mSel && ym(S.mSel) === m ? S.mSel : (ym(td) === m ? td : null);
   var p = m.split('-');
   var start = monday(first), end = monthEnd(m);
   var h = '<div class="card p-4 sm:p-5 max-w-5xl mx-auto"><div class="flex items-center gap-2 mb-3">' +
@@ -615,16 +626,19 @@ function renderMonth() {
     var closed = false, dst = inM ? dayState(d) : null;
     var cols = Array.from(new Set(ss.map(function (s) { return role(s.Rol).Kleur; }))).slice(0, 4);
     var std = inM && dst.closed;
-    h += '<button class="mday ' + (mine ? 'me ' : '') + (d === td ? 'tdy ' : '') + (std || closed ? 'dicht ' : '') + (S.monthEdit ? 'medit ' : '') + (inM ? '' : 'opacity-0 pointer-events-none') + '" onclick="' + (S.monthEdit ? 'toggleDag' : 'jumpWeek') + '(\'' + d + '\')"' + (std || closed ? ' title="Winkel dicht"' : '') + '>' +
+    h += '<button class="mday ' + (mine ? 'me ' : '') + (d === td ? 'tdy ' : '') + (std || closed ? 'dicht ' : '') + (S.monthEdit ? 'medit ' : '') + (d === sel && !S.monthEdit ? 'sel ' : '') + (inM ? '' : 'opacity-0 pointer-events-none') + '" onclick="' + (S.monthEdit ? 'toggleDag' : 'pickMonthDay') + '(\'' + d + '\')"' + (std || closed ? ' title="Winkel dicht"' : '') + '>' +
       '<span class="num">' + pd(d).getUTCDate() + '</span>' +
       (closed ? '' : '<span class="mdots flex gap-0.5">' + cols.map(function (c) { return '<span class="w-1.5 h-1.5 rounded-full" style="background:' + esc(c) + '"></span>'; }).join('') + '</span>') +
       (ss.length ? '<span class="mcount text-[10px] text-gray-400 leading-none hidden sm:block">' + ss.length + ' ingepland</span>' : '') +
       (ss.length && !closed ? '<span class="mn">' + ss.slice().sort(function (a, b) { return S.rollen.indexOf(role(a.Rol)) - S.rollen.indexOf(role(b.Rol)); }).slice(0, 4).map(function (s) { return '<span' + (s.Naam === me ? ' class="mme"' : '') + '><i style="background:' + esc(role(s.Rol).Kleur) + '"></i>' + esc(s.Naam) + '</span>'; }).join('') + (ss.length > 4 ? '<span>+' + (ss.length - 4) + ' meer</span>' : '') + '</span>' : '') + '</button>';
   }
-  h += '</div><div class="flex items-center gap-4 mt-4 text-xs text-gray-500"><span class="flex items-center gap-1.5"><span class="w-4 h-4 rounded-full bg-black"></span>jij werkt</span><span class="flex items-center gap-1.5"><span class="font-bold text-gray-400 line-through decoration-2">12</span>winkel dicht</span><span class="hidden sm:inline">' + (S.monthEdit ? 'Tik op een dag om open/dicht te wisselen' : 'Tik op een dag voor de week') + '</span>' +
+  h += '</div><div class="flex items-center gap-4 mt-4 text-xs text-gray-500"><span class="flex items-center gap-1.5"><span class="w-4 h-4 rounded-full bg-black"></span>jij werkt</span><span class="flex items-center gap-1.5"><span class="font-bold text-gray-400 line-through decoration-2">12</span>winkel dicht</span><span class="hidden sm:inline">' + (S.monthEdit ? 'Tik op een dag om open/dicht te wisselen' : 'Tik op een dag om hem hieronder te zien') + '</span>' +
     (isMgr() ? '<button class="ml-auto btn ' + (S.monthEdit ? 'btn-dark' : 'btn-light') + ' text-xs px-3 min-h-0 py-2" onclick="S.monthEdit=!S.monthEdit;renderMonth()">' + (S.monthEdit ? 'Klaar' : 'Open / dicht aanpassen') + '</button>' : '') + '</div></div>';
+  if (sel && !S.monthEdit) h += '<div class="max-w-5xl mx-auto mt-3">' + dayCard(sel, td) +
+    '<button class="block mx-auto mt-2 text-sm font-semibold text-gray-500 hover:text-gray-900" onclick="jumpWeek(\'' + sel + '\')">Bekijk week ' + weekNr(sel) + ' ›</button></div>';
   $('view').innerHTML = h;
 }
+function pickMonthDay(d) { S.mSel = d; renderMonth(); var el = document.getElementById('d-' + d); if (el && window.innerWidth < 900) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
 function moveMonth(n) { S.month = addM(S.month, n); renderMonth(); refresh(); }
 function jumpWeek(d) { S.week = monday(d); S._scrolled = 0; setView('week'); }
 
@@ -666,12 +680,12 @@ function act(btn, promise, okMsg) {
 function openShift(id) {
   var s = S.diensten[id]; if (!s) return;
   var me = S.me.naam, r = role(s.Rol), sw = openSwapFor(id);
-  var h = sheetHead(esc(r.Naam), esc(nlLong(s.Datum)) + ' · ' + esc(s.Naam) + (s.Notitie ? ' · ' + esc(s.Notitie) : ''));
+  var h = sheetHead(esc(r.Naam), esc(nlLong(s.Datum)) + (timeLbl(s) ? ' · ' + timeLbl(s) : '') + ' · ' + esc(s.Naam) + (s.Notitie ? ' · ' + esc(s.Notitie) : ''));
   if (sw) {
     h += '<div class="rounded-xl bg-amber-50 text-amber-900 text-sm p-3 mb-3">Ruilverzoek open – wacht op ' + (sw.Naar === '*' ? 'een collega' : esc(sw.Naar)) + '.</div>' +
       '<button class="btn btn-light w-full mb-2" onclick="cancelSwap(\'' + sw.Id + '\')">Verzoek intrekken</button>';
   } else if (s.Naam === me || isMgr()) {
-    h += '<button class="btn btn-dark w-full mb-2" onclick="openSwapForm(\'' + id + '\')">⇄ Ruilen of weggeven</button>';
+    h += '<button class="btn btn-dark w-full mb-2" onclick="openSwapForm(\'' + id + '\')"><span class="inline-flex items-center gap-2">' + SWAP_ICON + 'Ruilen of weggeven</span></button>';
   }
   if (isMgr()) h += editShiftForm(s);
   openSheet(h);
@@ -689,19 +703,22 @@ function chipToggle(b) {
   if (box.onchipchange) box.onchipchange();
 }
 function chipVals(id) { return Array.from(document.querySelectorAll('#' + (id || 'nameChips') + ' .chip.on')).map(function (c) { return c.dataset.n; }); }
-function roleSelect(sel) { return '<select id="fRol" class="fld">' + S.rollen.map(function (r) { return '<option value="' + esc(r.Id) + '"' + (r.Id === sel ? ' selected' : '') + '>' + esc(r.Naam) + '</option>'; }).join('') + '</select>'; }
+function rolTimes() { var r = role($('fRol').value); if ($('fStart')) { $('fStart').value = hhmm(r.Start); $('fEind').value = hhmm(r.Eind); } }
+function roleSelect(sel) { return '<select id="fRol" class="fld" onchange="rolTimes()">' + S.rollen.map(function (r) { return '<option value="' + esc(r.Id) + '"' + (r.Id === sel ? ' selected' : '') + '>' + esc(r.Naam) + '</option>'; }).join('') + '</select>'; }
 function editShiftForm(s) {
   return '<div class="border-t border-gray-100 mt-4 pt-4 space-y-3"><div class="text-xs font-bold text-gray-400 uppercase tracking-wide">Aanpassen (manager)</div>' +
     '<div><span class="lbl">Wie</span>' + nameChips([s.Naam], false) + '</div>' +
     '<div class="grid grid-cols-2 gap-2"><div><label class="lbl">Datum</label><input id="fDatum" type="date" class="fld" value="' + s.Datum + '"></div><div><label class="lbl">Rol</label>' + roleSelect(s.Rol) + '</div></div>' +
-    '<div><label class="lbl">Notitie / tijd</label><input id="fNot" class="fld" maxlength="60" placeholder="bijv. vanaf 12:00" value="' + esc(s.Notitie) + '"></div>' +
+    '<div class="grid grid-cols-2 gap-2"><div><label class="lbl">Van</label><input id="fStart" type="time" class="fld" value="' + shiftTimes(s).start + '"></div><div><label class="lbl">Tot</label><input id="fEind" type="time" class="fld" value="' + shiftTimes(s).eind + '"></div></div>' +
+    '<div><label class="lbl">Notitie</label><input id="fNot" class="fld" maxlength="60" placeholder="optioneel" value="' + esc(s.Notitie) + '"></div>' +
     '<div class="flex gap-2 pt-1"><button class="btn btn-light text-red-600" onclick="delShift(\'' + s.Id + '\',this)">Verwijderen</button><button class="btn btn-dark flex-1" onclick="saveShift(\'' + s.Id + '\',this)">Opslaan</button></div></div>';
 }
 function openNew(d, rol) {
   var h = sheetHead('Inplannen', esc(nlLong(d))) +
     '<div class="space-y-3"><div><label class="lbl">Rol</label>' + roleSelect(rol) + '</div>' +
     '<div><span class="lbl">Wie (meerdere mogelijk)</span>' + nameChips([], true) + '</div>' +
-    '<div><label class="lbl">Notitie / tijd</label><input id="fNot" class="fld" maxlength="60" placeholder="optioneel, bijv. tot 15:00"></div>' +
+    '<div class="grid grid-cols-2 gap-2"><div><label class="lbl">Van</label><input id="fStart" type="time" class="fld" value="' + hhmm(role(rol).Start) + '"></div><div><label class="lbl">Tot</label><input id="fEind" type="time" class="fld" value="' + hhmm(role(rol).Eind) + '"></div></div>' +
+    '<div><label class="lbl">Notitie</label><input id="fNot" class="fld" maxlength="60" placeholder="optioneel"></div>' +
     '<input id="fDatum" type="hidden" value="' + d + '">' +
     '<button class="btn btn-dark w-full" onclick="saveShift(\'\',this)">Inplannen</button></div>';
   openSheet(h);
@@ -712,7 +729,9 @@ function openNew(d, rol) {
 function saveShift(id, btn) {
   var names = chipVals(), d = $('fDatum').value, rol = $('fRol').value, not = $('fNot').value.trim();
   if (!names.length) return toast('Kies wie');
-  var jobs = id ? [{ Id: id, Datum: d, Rol: rol, Naam: names[0], Notitie: not }] : names.map(function (n) { return { Datum: d, Rol: rol, Naam: n, Notitie: not }; });
+  var rr = role(rol), st = $('fStart') ? $('fStart').value : '', en = $('fEind') ? $('fEind').value : '';
+  if (st === hhmm(rr.Start)) st = ''; if (en === hhmm(rr.Eind)) en = '';
+  var jobs = id ? [{ Id: id, Datum: d, Rol: rol, Naam: names[0], Notitie: not, Start: st, Eind: en }] : names.map(function (n) { return { Datum: d, Rol: rol, Naam: n, Notitie: not, Start: st, Eind: en }; });
   busy(btn, true);
   jobs.reduce(function (p, j) { return p.then(function () { return api('saveShift', { shift: j }).then(must).then(function (r) { S.diensten[r.shift.Id] = r.shift; }); }); }, Promise.resolve())
     .then(function () { busy(btn, false); closeSheet(); render(); toast('Opgeslagen'); })
@@ -920,6 +939,7 @@ function openRole(id) {
     '<div><label class="lbl">Naam</label><input id="rN" class="fld" value="' + esc(r ? r.Naam : '') + '"></div>' +
     '<div class="grid grid-cols-3 gap-2"><div class="col-span-2"><label class="lbl">Korte naam</label><input id="rK" class="fld" maxlength="16" value="' + esc(r ? r.Kort : '') + '"></div>' +
     '<div><label class="lbl">Volgorde</label><input id="rV" class="fld" inputmode="numeric" value="' + esc(r ? r.Volgorde : S.rollen.length + 1) + '"></div></div>' +
+    '<div><span class="lbl">Standaard tijden</span><div class="grid grid-cols-2 gap-2"><input id="rS" type="time" class="fld" value="' + (r ? hhmm(r.Start) : '') + '" aria-label="Van"><input id="rE" type="time" class="fld" value="' + (r ? hhmm(r.Eind) : '') + '" aria-label="Tot"></div><p class="text-xs text-gray-400 mt-1">Bij inplannen per dienst aan te passen.</p></div>' +
     '<div><label class="lbl">Kleur</label><input id="rC" type="color" class="fld h-12 p-1" value="' + esc(r ? r.Kleur : '#e5e7eb') + '"></div>' +
     '<label class="flex items-center gap-2 text-sm"><input id="rR" type="checkbox" class="accent-black w-5 h-5"' + (r && isRemote(r) ? ' checked' : '') + '> Remote (niet fysiek in Stonedam)</label>' +
     (r ? '<label class="flex items-center gap-2 text-sm"><input id="rA" type="checkbox" class="accent-black w-5 h-5" checked> Actief</label>' : '') +
@@ -927,7 +947,7 @@ function openRole(id) {
   openSheet(h);
 }
 function saveRole(id, btn) {
-  var r = { Id: id, Naam: $('rN').value.trim(), Kort: $('rK').value.trim(), Volgorde: $('rV').value.trim(), Kleur: $('rC').value, Actief: $('rA') ? $('rA').checked : true, Remote: $('rR').checked };
+  var r = { Id: id, Naam: $('rN').value.trim(), Kort: $('rK').value.trim(), Volgorde: $('rV').value.trim(), Kleur: $('rC').value, Actief: $('rA') ? $('rA').checked : true, Remote: $('rR').checked, Start: $('rS').value, Eind: $('rE').value };
   act(btn, api('saveRole', { role: r }), 'Opgeslagen').then(function () { closeSheet(); return reloadMeta(); });
 }
 function reloadMeta() { S.months = {}; return refresh(true); }
@@ -970,8 +990,10 @@ function downloadIcs() {
   var stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
   var L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Surfcenter//Team Kalender//NL', 'X-WR-CALNAME:Surfcenter – ' + me];
   Object.values(S.diensten).filter(function (s) { return s.Naam === me && s.Datum >= td; }).forEach(function (s) {
-    L.push('BEGIN:VEVENT', 'UID:' + s.Id + '@team-kalender.surf-center', 'DTSTAMP:' + stamp, 'DTSTART;VALUE=DATE:' + s.Datum.replace(/-/g, ''),
-      'DTEND;VALUE=DATE:' + addD(s.Datum, 1).replace(/-/g, ''), 'SUMMARY:Surfcenter: ' + role(s.Rol).Naam.replace(/[,;]/g, ' ') + (s.Notitie ? ' (' + s.Notitie.replace(/[,;]/g, ' ') + ')' : ''), 'TRANSP:TRANSPARENT', 'END:VEVENT');
+    var t = shiftTimes(s), dd = s.Datum.replace(/-/g, '');
+    L.push('BEGIN:VEVENT', 'UID:' + s.Id + '@team-kalender.surf-center', 'DTSTAMP:' + stamp,
+      t.start && t.eind ? 'DTSTART:' + dd + 'T' + t.start.replace(':', '') + '00' : 'DTSTART;VALUE=DATE:' + dd,
+      t.start && t.eind ? 'DTEND:' + dd + 'T' + t.eind.replace(':', '') + '00' : 'DTEND;VALUE=DATE:' + addD(s.Datum, 1).replace(/-/g, ''), 'SUMMARY:Surfcenter: ' + role(s.Rol).Naam.replace(/[,;]/g, ' ') + (s.Notitie ? ' (' + s.Notitie.replace(/[,;]/g, ' ') + ')' : ''), 'TRANSP:TRANSPARENT', 'END:VEVENT');
   });
   L.push('END:VCALENDAR');
   var a = document.createElement('a');
@@ -1072,7 +1094,7 @@ var Demo = {
             var ex = {}; db.diensten.forEach(function (x) { ex[x.Datum + x.Rol + x.Naam] = 1; });
             db.diensten.filter(function (x) { return x.Datum >= q.from && x.Datum <= end; }).forEach(function (x) {
               var nd = addD(x.Datum, diff); if (ex[nd + x.Rol + x.Naam]) return;
-              db.diensten.push({ Id: uid(), Datum: nd, Rol: x.Rol, Naam: x.Naam, Notitie: x.Notitie }); cnt++;
+              db.diensten.push({ Id: uid(), Datum: nd, Rol: x.Rol, Naam: x.Naam, Notitie: x.Notitie, Start: x.Start || '', Eind: x.Eind || '' }); cnt++;
             });
             return { copied: cnt };
           case 'mailWeek': return { sent: db.team.filter(function (m) { return m.Email; }).length };
