@@ -34,10 +34,10 @@
     .pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; background: #f3f4f6; color: #111827; line-height: 1.5; }
     .pill.me { background: #000; color: #fff; }
     .nxcard { box-shadow: inset 4px 0 0 var(--rc), 0 10px 25px -10px rgba(0,0,0,.12); }
-    .wkhead { margin-bottom: 12px; }
+    .wkhead { margin-bottom: 12px; padding: 14px 16px; }
     @media (max-width: 767px) {
-      .wkhead { position: sticky; top: 0; z-index: 20; background: rgba(243,244,246,.94); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); margin: 0 -12px 10px; padding: 8px 12px; }
-      .wk > .card { scroll-margin-top: 132px; }
+      .wkhead { position: sticky; top: 8px; z-index: 20; margin-bottom: 10px; padding: 10px 12px; }
+      .wk > .card { scroll-margin-top: 150px; }
     }
     .dstrip button { display: flex; flex-direction: column; align-items: center; padding: 4px 0 5px; border-radius: 10px; background: #fff; line-height: 1.1; }
     .dstrip .dl { font-size: 10px; font-weight: 700; text-transform: uppercase; color: #9ca3af; }
@@ -511,7 +511,7 @@ function renderWeek() {
     var d = addD(w, i), mine = shiftsOn(d).some(function (s) { return s.Naam === me; });
     return '<button class="' + (d === td ? 'tdy ' : '') + (isClosedDay(d) ? 'dicht ' : '') + '" onclick="jumpDay(\'' + d + '\')"><span class="dl">' + DAGEN[dow(d)] + '</span><span class="dn">' + pd(d).getUTCDate() + '</span><i class="' + (mine ? 'on' : '') + '"></i></button>';
   }).join('') + '</div>';
-  var head = '<div class="wkhead"><div class="flex items-center gap-2">' +
+  var head = '<div class="wkhead card"><div class="flex items-center gap-2">' +
     '<button class="btn btn-light w-11 px-0" onclick="moveWeek(-1)" aria-label="Vorige week">‹</button>' +
     '<div class="flex-1 text-center"><div class="font-extrabold text-gray-900">Week ' + weekNr(w) + '</div>' +
     '<div class="text-xs text-gray-500">' + pd(w).getUTCDate() + ' ' + MAANDEN[pd(w).getUTCMonth()] + ' – ' + pd(end).getUTCDate() + ' ' + MAANDEN[pd(end).getUTCMonth()] + ' ' + pd(end).getUTCFullYear() + '</div></div>' +
