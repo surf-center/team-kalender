@@ -31,6 +31,12 @@
     .chip.on { background: #000; color: #fff; border-color: #000; }
     .pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; background: #f3f4f6; color: #111827; line-height: 1.5; }
     .pill.me { background: #000; color: #fff; }
+    .slot-sep { display: flex; align-items: center; gap: 8px; margin: 6px 4px 2px; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #9ca3af; }
+    .slot-sep::before, .slot-sep::after { content: ''; flex: 1; border-top: 1px dashed #d1d5db; }
+    .slot-sep + .slot { border-top: 0; }
+    .mday.std { background: #f3f4f6; color: #9ca3af; }
+    .mday .mopen { font-size: 9px; font-weight: 700; color: #16a34a; line-height: 1; }
+    .mday .mdicht { font-size: 9px; font-weight: 700; color: #dc2626; line-height: 1; }
     .tabbadge { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: #f59e0b; color: #fff; font-size: 11px; font-weight: 700; margin-left: 2px; vertical-align: 1px; }
     @media (max-width: 639px) { #tabs button { position: relative; } .tabbadge { position: absolute; top: 2px; right: 2px; min-width: 16px; height: 16px; font-size: 10px; margin: 0; } }
     .pill.swap { box-shadow: inset 0 0 0 1.5px #f59e0b; }
@@ -132,6 +138,10 @@ function addD(s, n) { var d = pd(s); d.setUTCDate(d.getUTCDate() + n); return fd
 function todayStr() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 function monday(s) { var d = pd(s); var w = (d.getUTCDay() + 6) % 7; return addD(s, -w); }
 function dow(s) { return pd(s).getUTCDay(); }
+var WINKEL_DICHT = [0, 1]; // zondag + maandag: winkel standaard dicht
+function stdDicht(d) { return WINKEL_DICHT.indexOf(dow(d)) >= 0; }
+function isClosedDay(d) { return notesOn(d).some(function (n) { return n.Type !== 'afwezig' && /clos|dicht|gesloten/i.test(n.Tekst); }); }
+function isRemote(r) { return /remote/i.test((r.Naam || '') + ' ' + (r.Kort || '')); }
 function nl(s) { var d = pd(s); return DAGEN[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + MAANDEN[d.getUTCMonth()]; }
 function nlLong(s) { var d = pd(s); return DAGEN_LANG[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + MAANDEN_LANG[d.getUTCMonth()]; }
 function weekNr(s) { var d = pd(s); var day = (d.getUTCDay() + 6) % 7; d.setUTCDate(d.getUTCDate() - day + 3); var f = new Date(Date.UTC(d.getUTCFullYear(), 0, 4)); return 1 + Math.round(((d - f) / 864e5 - 3 + ((f.getUTCDay() + 6) % 7)) / 7); }
@@ -293,9 +303,9 @@ window.addEventListener('hashchange', function () { if (S.me) { var h = parseHas
 function render() {
   $('who').innerHTML = '<span class="hidden sm:inline">' + esc(S.me.naam) + (isMgr() ? ' · manager' : '') + '</span>' +
     '<button class="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold" onclick="openProfile()" title="Profiel">' + esc(S.me.naam.charAt(0)) + '</button>';
-  var tabs = [['week', 'Week'], ['mijn', '<span class="sm:hidden">Mijn</span><span class="hidden sm:inline">Mijn diensten</span>'], ['maand', 'Maand']];
+  var tabs = [['week', 'Week'], ['mijn', '<span class="xl:hidden">Mijn</span><span class="hidden xl:inline">Mijn diensten</span>'], ['maand', 'Maand']];
   var nOpen = absGroups().length;
-  if (isMgr()) { tabs.push(['afwezig', 'Afwezig' + (nOpen ? ' <span class="tabbadge">' + nOpen + '</span>' : '')]); tabs.push(['team', 'Team']); } else if (S.view === 'team' || S.view === 'afwezig') S.view = 'week';
+  if (isMgr()) { tabs.push(['afwezig', 'Aanvragen' + (nOpen ? ' <span class="tabbadge">' + nOpen + '</span>' : '')]); tabs.push(['team', 'Team']); } else if (S.view === 'team' || S.view === 'afwezig') S.view = 'week';
   $('tabs').innerHTML = tabs.map(function (t) { return '<button class="' + (S.view === t[0] ? 'on' : '') + '" onclick="setView(\'' + t[0] + '\')">' + t[1] + '</button>'; }).join('');
   renderToolbar(); renderSwaps();
   ({ week: renderWeek, mijn: renderMine, maand: renderMonth, team: renderTeam, afwezig: renderAbsence })[S.view]();
@@ -396,7 +406,10 @@ function renderAbsence() {
   };
   var labels = [['open', 'Open'], ['komend', 'Komend'], ['afgewezen', 'Afgewezen'], ['alles', 'Alles']];
   var list = sets[f];
-  var h = '<div class="card p-4 sm:p-5 max-w-3xl mx-auto"><div class="flex items-center justify-between gap-2 mb-3"><h2 class="text-lg font-extrabold text-gray-900">Afwezigheid</h2>' +
+  var openSw = S.ruil.filter(function (r) { return r.Status === 'open'; }).length;
+  var h = '<div class="max-w-3xl mx-auto"><div class="seg mb-3"><button class="' + (S.absMode !== 'ruil' ? 'on' : '') + '" onclick="S.absMode=\'afw\';renderAbsence()">Afwezigheid' + (absGroups().length ? ' <span class="tabbadge">' + absGroups().length + '</span>' : '') + '</button><button class="' + (S.absMode === 'ruil' ? 'on' : '') + '" onclick="S.absMode=\'ruil\';renderAbsence()">Ruilen' + (openSw ? ' <span class="text-gray-400">' + openSw + '</span>' : '') + '</button></div>';
+  if (S.absMode === 'ruil') { $('view').innerHTML = h + renderSwapList() + '</div>'; return; }
+  h += '<div class="card p-4 sm:p-5"><div class="flex items-center justify-between gap-2 mb-3"><h2 class="text-lg font-extrabold text-gray-900">Afwezigheid</h2>' +
     '<button class="btn btn-light text-sm" onclick="openAbsence()">+ Afwezigheid</button></div>' +
     '<div class="seg mb-3">' + labels.map(function (l) { return '<button class="' + (f === l[0] ? 'on' : '') + '" onclick="setAbsFilter(\'' + l[0] + '\')">' + l[1] + (sets[l[0]].length && l[0] !== 'alles' ? ' <span class="text-gray-400">' + sets[l[0]].length + '</span>' : '') + '</button>'; }).join('') + '</div>';
   if (!list.length) h += '<p class="text-sm text-gray-500 py-6 text-center">' + (f === 'open' ? 'Geen openstaande aanvragen 🎉' : 'Niets om te tonen.') + '</p>';
@@ -412,8 +425,29 @@ function renderAbsence() {
       (g.Status === 'aangevraagd' ? '<div class="flex gap-2"><button class="btn btn-light flex-1 text-sm" onclick="approveAbs(' + ids + ',false,this)">Afwijzen</button><button class="btn btn-dark flex-1 text-sm" onclick="approveAbs(' + ids + ',true,this)">Goedkeuren</button></div>' : '') +
       '</div>';
   });
-  h += '</div>';
+  h += '</div></div>';
   $('view').innerHTML = h;
+}
+function openRuilShift(id) { var r = S.ruil.filter(function (x) { return x.Id === id; })[0]; if (r && r.dienst) { S.diensten[r.dienst.Id] = S.diensten[r.dienst.Id] || r.dienst; openShift(r.dienst.Id); } }
+function renderSwapList() {
+  var st = { open: ['open', 'text-amber-600'], geaccepteerd: ['geruild', 'text-green-700'], geweigerd: ['geweigerd', 'text-red-600'], ingetrokken: ['ingetrokken', 'text-gray-400'], vervallen: ['vervallen', 'text-gray-400'] };
+  var list = S.ruil.slice().sort(function (a, b) {
+    if ((a.Status === 'open') !== (b.Status === 'open')) return a.Status === 'open' ? -1 : 1;
+    return (b.Beantwoord || b.Aangemaakt || '') < (a.Beantwoord || a.Aangemaakt || '') ? -1 : 1;
+  });
+  var h = '<div class="card p-4 sm:p-5"><div class="flex items-center justify-between gap-2 mb-1"><h2 class="text-lg font-extrabold text-gray-900">Ruilverzoeken</h2><span class="text-xs text-gray-400">open + laatste 14 dagen</span></div>';
+  if (!list.length) h += '<p class="text-sm text-gray-500 py-6 text-center">Geen ruilverzoeken.</p>';
+  list.forEach(function (r) {
+    var s = st[r.Status] || [r.Status, 'text-gray-500'], dn = r.dienst;
+    h += '<div class="py-3 border-t border-gray-100 text-sm' + (r.Status === 'open' ? '' : ' opacity-70') + '">' +
+      '<div class="font-semibold text-gray-900">' + esc(r.Van) + ' → ' + (r.Naar === '*' ? 'iedereen' : esc(r.Naar)) + ' <span class="text-xs font-semibold ' + s[1] + '">' + s[0] + (r.Door && r.Status !== 'open' && r.Status !== 'ingetrokken' ? ' door ' + esc(r.Door) : '') + '</span></div>' +
+      (dn ? '<div class="text-gray-600">' + esc(nlLong(dn.Datum)) + ' · ' + esc(role(dn.Rol).Naam) + '</div>' : '<div class="text-gray-400">dienst bestaat niet meer</div>') +
+      (r.terug ? '<div class="text-gray-600">In ruil voor ' + esc(nl(r.terug.Datum)) + ' · ' + esc(role(r.terug.Rol).Kort) + '</div>' : '') +
+      (r.Bericht ? '<div class="text-gray-500 italic">“' + esc(r.Bericht) + '”</div>' : '') +
+      (r.Status === 'open' && dn ? '<button class="text-xs font-semibold text-gray-500 underline mt-1" onclick="openRuilShift(\'' + r.Id + '\')">Dienst openen</button>' : '') +
+      '</div>';
+  });
+  return h + '</div>';
 }
 
 /* ---- week ---- */
@@ -440,6 +474,7 @@ function dayCard(d, td) {
   var h = '<div id="d-' + d + '" class="card p-3 scroll-mt-3 ' + (d === td ? 'today ' : '') + (d < td ? 'past' : '') + '">' +
     '<div class="flex flex-wrap items-baseline justify-between gap-x-2 px-1 mb-1"><div class="font-extrabold text-gray-900 capitalize">' + DAGEN_LANG[dow(d)] + '</div>' +
     '<div class="text-sm text-gray-500 font-semibold">' + pd(d).getUTCDate() + ' ' + MAANDEN[pd(d).getUTCMonth()] + '</div></div>';
+  if (stdDicht(d) && !closed) h += '<div class="text-[11px] font-semibold text-gray-400 px-1 mb-1">Winkel dicht</div>';
   notes.filter(function (n) { return n.Type !== 'afwezig'; }).forEach(function (n) {
     h += '<button class="w-full text-left text-xs font-bold rounded-lg px-2 py-1.5 mb-1 ' + (closed ? 'bg-gray-900 text-white' : 'bg-amber-100 text-amber-900') + '" ' + (isMgr() ? 'onclick="openNote(\'' + n.Id + '\')"' : '') + '>' + esc(n.Tekst) + '</button>';
   });
@@ -449,10 +484,11 @@ function dayCard(d, td) {
     var lbl = esc(n.Naam || n.Tekst) + absMark(n);
     return can ? '<button class="underline decoration-dotted" title="' + esc(n.Tekst + ' · ' + absLabel(n)) + '" onclick="openNote(\'' + n.Id + '\')">' + lbl + '</button>' : '<span title="' + esc(absLabel(n)) + '">' + lbl + '</span>';
   }).join(', ') + '</div>';
-  var rows = '';
-  S.rollen.forEach(function (r) {
+  var rows = '', sepDone = false;
+  S.rollen.filter(function (r) { return !isRemote(r); }).concat(S.rollen.filter(isRemote)).forEach(function (r) {
     var ss = shifts.filter(function (s) { return s.Rol === r.Id; });
     if (!ss.length && !(isMgr() && S.showEmpty && !closed)) return;
+    if (isRemote(r) && !sepDone) { sepDone = true; if (rows) rows += '<div class="slot-sep">Remote</div>'; }
     rows += '<div class="slot"><div class="slot-role"><span class="role-dot" style="background:' + esc(r.Kleur) + '"></span><span>' + esc(r.Kort || r.Naam) + '</span></div><div class="flex flex-wrap gap-1.5 flex-1">' +
       ss.map(function (s) {
         var sw = openSwapFor(s.Id);
@@ -522,13 +558,15 @@ function renderMonth() {
     var mine = ss.some(function (s) { return s.Naam === me; });
     var closed = inM && notesOn(d).some(function (n) { return n.Type !== 'afwezig' && /clos|dicht|gesloten/i.test(n.Tekst); });
     var cols = Array.from(new Set(ss.map(function (s) { return role(s.Rol).Kleur; }))).slice(0, 4);
-    h += '<button class="mday ' + (mine ? 'me ' : '') + (d === td ? 'tdy ' : '') + (inM ? '' : 'opacity-0 pointer-events-none') + '" onclick="jumpWeek(\'' + d + '\')">' +
+    var std = inM && stdDicht(d);
+    h += '<button class="mday ' + (mine ? 'me ' : '') + (d === td ? 'tdy ' : '') + (std || closed ? 'std ' : '') + (inM ? '' : 'opacity-0 pointer-events-none') + '" onclick="jumpWeek(\'' + d + '\')">' +
       '<span class="num">' + pd(d).getUTCDate() + '</span>' +
-      (closed ? '<span class="text-[9px] font-bold text-gray-400 leading-none">dicht</span>' : '<span class="mdots flex gap-0.5">' + cols.map(function (c) { return '<span class="w-1.5 h-1.5 rounded-full" style="background:' + esc(c) + '"></span>'; }).join('') + '</span>') +
+      (inM ? (closed ? '<span class="mdicht">dicht</span>' : (std ? '' : '<span class="mopen">open</span>')) : '') +
+      (closed ? '' : '<span class="mdots flex gap-0.5">' + cols.map(function (c) { return '<span class="w-1.5 h-1.5 rounded-full" style="background:' + esc(c) + '"></span>'; }).join('') + '</span>') +
       (ss.length ? '<span class="mcount text-[10px] text-gray-400 leading-none hidden sm:block">' + ss.length + ' ingepland</span>' : '') +
       (ss.length && !closed ? '<span class="mn">' + ss.slice().sort(function (a, b) { return S.rollen.indexOf(role(a.Rol)) - S.rollen.indexOf(role(b.Rol)); }).slice(0, 4).map(function (s) { return '<span' + (s.Naam === me ? ' class="mme"' : '') + '><i style="background:' + esc(role(s.Rol).Kleur) + '"></i>' + esc(s.Naam) + '</span>'; }).join('') + (ss.length > 4 ? '<span>+' + (ss.length - 4) + ' meer</span>' : '') + '</span>' : '') + '</button>';
   }
-  h += '</div><div class="flex items-center gap-4 mt-4 text-xs text-gray-500"><span class="flex items-center gap-1.5"><span class="w-4 h-4 rounded-full bg-black"></span>jij werkt</span><span>Tik op een dag voor de week</span></div></div>';
+  h += '</div><div class="flex items-center gap-4 mt-4 text-xs text-gray-500"><span class="flex items-center gap-1.5"><span class="w-4 h-4 rounded-full bg-black"></span>jij werkt</span><span class="flex items-center gap-1.5"><span class="w-4 h-4 rounded bg-gray-100 border border-gray-200"></span>winkel dicht (zo/ma)</span><span class="hidden sm:inline">Tik op een dag voor de week</span></div></div>';
   $('view').innerHTML = h;
 }
 function moveMonth(n) { S.month = addM(S.month, n); renderMonth(); refresh(); }
@@ -708,7 +746,8 @@ function openNote(id) {
     (mgr ? '<div class="seg" id="ntType"><button type="button" class="' + (type !== 'afwezig' ? 'on' : '') + '" data-t="winkel" onclick="ntType(this)">Winkel / event</button><button type="button" class="' + (type === 'afwezig' ? 'on' : '') + '" data-t="afwezig" onclick="ntType(this)">Afwezig</button><button type="button" class="' + (type === 'dicht' ? 'on' : '') + '" data-t="dicht" onclick="ntType(this)">Dag dicht</button></div>' : '') +
     '<div id="ntWho" class="' + (type === 'afwezig' && mgr ? '' : 'hidden') + '"><span class="lbl">Wie</span>' + nameChips(n && n.Naam ? [n.Naam] : [], false) + '</div>' +
     '<div class="grid grid-cols-2 gap-2"><div><label class="lbl">Datum</label><input id="ntD" type="date" class="fld" value="' + (n ? n.Datum : (S.view === 'week' ? (S.week <= todayStr() && todayStr() <= addD(S.week, 6) ? todayStr() : S.week) : todayStr())) + '"></div>' +
-    (n ? '' : '<div><label class="lbl">t/m (optioneel)</label><input id="ntE" type="date" class="fld"></div>') + '</div>' +
+    (n ? '' : '<div><label class="lbl" id="ntEL">t/m (optioneel)</label><input id="ntE" type="date" class="fld"></div>') + '</div>' +
+    (n ? '' : '<div id="ntRepW" class="' + (type === 'dicht' ? '' : 'hidden') + '"><span class="lbl">Hoe vaak</span><div class="seg" id="ntRep"><button type="button" class="on" data-r="1" onclick="ntRep(this)">Eenmalig / aaneengesloten</button><button type="button" data-r="7" onclick="ntRep(this)">Elke week</button></div></div>') +
     '<div><label class="lbl" id="ntTL">' + (type === 'dicht' ? 'Reden (optioneel)' : 'Tekst') + '</label><input id="ntT" class="fld" maxlength="80" placeholder="' + (type === 'afwezig' ? 'bijv. vakantie' : (type === 'dicht' ? 'bijv. Kerst' : 'bijv. Black Friday')) + '" value="' + esc(n ? (type === 'dicht' ? n.Tekst.replace(/^gesloten\s*[–-]?\s*/i, '') : n.Tekst) : '') + '"></div>' +
     '<p id="ntDichtHint" class="text-xs text-gray-500 ' + (type === 'dicht' ? '' : 'hidden') + '">De dag wordt grijs als <b>Gesloten</b> getoond in week en maand. Diensten op die dag blijven staan.</p>' +
     '<div class="flex gap-2">' + (n ? '<button class="btn btn-light text-red-600" onclick="delNote(\'' + n.Id + '\',this)">Verwijderen</button>' : '') +
@@ -728,8 +767,16 @@ function ntType(b) {
   $('sheet').dataset.type = b.dataset.t;
   $('ntWho').classList.toggle('hidden', b.dataset.t !== 'afwezig');
   $('ntDichtHint').classList.toggle('hidden', b.dataset.t !== 'dicht');
+  if ($('ntRepW')) { $('ntRepW').classList.toggle('hidden', b.dataset.t !== 'dicht'); if (b.dataset.t !== 'dicht') ntRep(document.querySelector('#ntRep [data-r="1"]')); }
   $('ntTL').textContent = b.dataset.t === 'dicht' ? 'Reden (optioneel)' : 'Tekst';
   $('ntT').placeholder = b.dataset.t === 'afwezig' ? 'bijv. vakantie' : (b.dataset.t === 'dicht' ? 'bijv. Kerst' : 'bijv. Black Friday');
+}
+function ntRep(b) {
+  document.querySelectorAll('#ntRep button').forEach(function (x) { x.classList.toggle('on', x === b); });
+  var wk = b.dataset.r === '7';
+  $('ntEL').textContent = wk ? 'Herhalen t/m' : 't/m (optioneel)';
+  if (wk && !$('ntE').value) $('ntE').value = monthEnd(ym($('ntD').value || todayStr()));
+  $('ntDichtHint').innerHTML = wk ? 'Bijv. elke <b>dinsdag</b> dicht t/m eind maart: kies de eerste dinsdag als datum. Elke dag staat dan los en kun je apart weghalen.' : 'De dag wordt grijs als <b>Gesloten</b> getoond in week en maand. Diensten op die dag blijven staan.';
 }
 function saveNote(id, btn) {
   var type = $('sheet').dataset.type || 'winkel';
@@ -737,11 +784,13 @@ function saveNote(id, btn) {
   var d = $('ntD').value, e = $('ntE') ? $('ntE').value : '', t = $('ntT').value.trim();
   if (type === 'afwezig' && !naam) return toast('Kies wie');
   if (!d) return toast('Kies een datum');
+  var step = type === 'dicht' && document.querySelector('#ntRep .on') ? +document.querySelector('#ntRep .on').dataset.r : 1;
   if (type === 'dicht') { type = 'winkel'; t = 'Gesloten' + (t ? ' – ' + t : ''); }
   if (!t) t = type === 'afwezig' ? 'vrij' : '';
   if (!t) return toast('Vul een tekst in');
+  if (step === 7 && !(e && e > d)) return toast('Kies tot wanneer het herhaalt');
   var dates = [d];
-  if (e && e > d) { for (var x = addD(d, 1); x <= e && dates.length < 62; x = addD(x, 1)) dates.push(x); }
+  if (e && e > d) { for (var x = addD(d, step); x <= e && dates.length < 62; x = addD(x, step)) dates.push(x); }
   busy(btn, true);
   api('saveNote', { note: { Id: id || '', Datum: d, Type: type, Naam: naam, Tekst: t }, dates: dates }).then(must).then(function (r) {
     (r.notes || [r.note]).forEach(function (n) {
