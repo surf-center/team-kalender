@@ -35,6 +35,7 @@
     .slot-sep { display: flex; align-items: center; gap: 8px; margin: 6px 4px 2px; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #9ca3af; }
     .slot-sep::before, .slot-sep::after { content: ''; flex: 1; border-top: 1px dashed #d1d5db; }
     .slot-sep + .slot { border-top: 0; }
+    .mday.medit { outline: 1px dashed #9ca3af; outline-offset: -2px; }
     .mday.dicht .num { text-decoration: line-through; text-decoration-thickness: 2px; color: #9ca3af; }
     .mday.dicht.me .num { color: #fff; }
     .tabbadge { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: #f59e0b; color: #fff; font-size: 11px; font-weight: 700; margin-left: 2px; vertical-align: 1px; }
@@ -140,7 +141,20 @@ function monday(s) { var d = pd(s); var w = (d.getUTCDay() + 6) % 7; return addD
 function dow(s) { return pd(s).getUTCDay(); }
 var WINKEL_DICHT = [0, 1]; // zondag + maandag: winkel standaard dicht
 function stdDicht(d) { return WINKEL_DICHT.indexOf(dow(d)) >= 0; }
-function isClosedDay(d) { return notesOn(d).some(function (n) { return n.Type !== 'afwezig' && /clos|dicht|gesloten/i.test(n.Tekst); }); }
+function isCloseNote(n) { return n.Type !== 'afwezig' && /clos|dicht|gesloten/i.test(n.Tekst); }
+function isOpenNote(n) { return n.Type !== 'afwezig' && !isCloseNote(n) && /^\s*(winkel |shop )?open\b/i.test(n.Tekst); }
+// winkel dicht = 'Gesloten'-notitie, of standaard dichte dag (zo/ma) zonder 'Open'-notitie
+function dayState(d) { var ns = notesOn(d), c = ns.filter(isCloseNote), o = ns.filter(isOpenNote); return { closed: c.length > 0 || (stdDicht(d) && !o.length), closeNotes: c, openNotes: o }; }
+function isClosedDay(d) { return dayState(d).closed; }
+function toggleDag(d, btn) {
+  var st = dayState(d), del = st.closed ? st.closeNotes : st.openNotes;
+  var add = st.closed ? (stdDicht(d) && !st.openNotes.length ? 'Open' : '') : (stdDicht(d) ? '' : 'Gesloten');
+  if (btn) busy(btn, true);
+  Promise.all(del.map(function (n) { return api('deleteNote', { id: n.Id }).then(must).then(function () { delete S.notities[n.Id]; }); }))
+    .then(function () { return add ? api('saveNote', { note: { Id: '', Datum: d, Type: 'winkel', Naam: '', Tekst: add }, dates: [d] }).then(must).then(function (r) { (r.notes || [r.note]).forEach(function (n) { S.notities[n.Id] = n; }); }) : null; })
+    .then(function () { render(); toast(nl(d) + ': winkel ' + (st.closed ? 'open' : 'dicht')); })
+    .catch(function (e) { if (btn) busy(btn, false); toast(e.message); render(); });
+}
 function isRemote(r) { if (r.Remote === 'ja' || r.Remote === true) return true; if (r.Remote === 'nee' || r.Remote === false) return false; return /remote/i.test((r.Naam || '') + ' ' + (r.Kort || '')); }
 function nl(s) { var d = pd(s); return DAGEN[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + MAANDEN[d.getUTCMonth()]; }
 function nlLong(s) { var d = pd(s); return DAGEN_LANG[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + MAANDEN_LANG[d.getUTCMonth()]; }
@@ -470,13 +484,13 @@ function renderWeek() {
 }
 function dayCard(d, td) {
   var shifts = shiftsOn(d), notes = notesOn(d), me = S.me.naam;
-  var closed = notes.some(function (n) { return n.Type !== 'afwezig' && /clos|dicht|gesloten/i.test(n.Tekst); });
+  var st = dayState(d), closed = st.closeNotes.length > 0;
   var h = '<div id="d-' + d + '" class="card p-3 scroll-mt-3 ' + (d === td ? 'today ' : '') + (d < td ? 'past' : '') + '">' +
     '<div class="flex flex-wrap items-baseline justify-between gap-x-2 px-1 mb-1"><div class="font-extrabold text-gray-900 capitalize">' + DAGEN_LANG[dow(d)] + '</div>' +
-    '<div class="flex items-center gap-2">' + (isMgr() && d >= td ? '<button class="text-[11px] font-bold text-gray-500 hover:text-gray-900 border border-gray-200 rounded-full px-2 py-0.5" onclick="openVrij(\'' + d + '\')" title="Iemand vrij geven">+ vrij</button>' : '') +
+    '<div class="flex items-center gap-2">' + (isMgr() && d >= td ? '<button class="text-[11px] font-bold rounded-full px-2 py-0.5 ' + (st.closed ? 'bg-gray-900 text-white' : 'bg-green-100 text-green-800') + '" onclick="toggleDag(\'' + d + '\',this)" title="Tik om winkel open/dicht te zetten">' + (st.closed ? 'Dicht' : 'Open') + '</button>' : '') + (isMgr() && d >= td ? '<button class="text-[11px] font-bold text-gray-500 hover:text-gray-900 border border-gray-200 rounded-full px-2 py-0.5" onclick="openVrij(\'' + d + '\')" title="Iemand vrij geven">+ vrij</button>' : '') +
     '<div class="text-sm text-gray-500 font-semibold">' + pd(d).getUTCDate() + ' ' + MAANDEN[pd(d).getUTCMonth()] + '</div></div></div>';
-  if (stdDicht(d) && !closed) h += '<div class="text-[11px] font-semibold text-gray-400 px-1 mb-1">Winkel dicht</div>';
-  notes.filter(function (n) { return n.Type !== 'afwezig'; }).forEach(function (n) {
+  if (stdDicht(d) && !closed) h += st.openNotes.length ? '<div class="text-[11px] font-semibold text-green-700 px-1 mb-1">Winkel open</div>' : '<div class="text-[11px] font-semibold text-gray-400 px-1 mb-1">Winkel dicht</div>';
+  notes.filter(function (n) { return n.Type !== 'afwezig' && !isOpenNote(n); }).forEach(function (n) {
     h += '<button class="w-full text-left text-xs font-bold rounded-lg px-2 py-1.5 mb-1 ' + (closed ? 'bg-gray-900 text-white' : 'bg-amber-100 text-amber-900') + '" ' + (isMgr() ? 'onclick="openNote(\'' + n.Id + '\')"' : '') + '>' + esc(n.Tekst) + '</button>';
   });
   var abs = notes.filter(function (n) { return n.Type === 'afwezig' && (n.Status !== 'afgewezen' || isMgr() || n.Naam === me); });
@@ -488,7 +502,7 @@ function dayCard(d, td) {
   var rows = '', sepDone = false;
   S.rollen.filter(function (r) { return !isRemote(r); }).concat(S.rollen.filter(isRemote)).forEach(function (r) {
     var ss = shifts.filter(function (s) { return s.Rol === r.Id; });
-    if (!ss.length && !(isMgr() && S.showEmpty && !closed)) return;
+    if (!ss.length && !(isMgr() && S.showEmpty)) return;
     if (isRemote(r) && !sepDone) { sepDone = true; if (rows) rows += '<div class="slot-sep">Remote</div>'; }
     rows += '<div class="slot"><div class="slot-role"><span class="role-dot" style="background:' + esc(r.Kleur) + '"></span><span>' + esc(r.Kort || r.Naam) + '</span></div><div class="flex flex-wrap gap-1.5 flex-1">' +
       ss.map(function (s) {
@@ -555,16 +569,17 @@ function renderMonth() {
     var inM = ym(d) === m;
     var ss = inM ? shiftsOn(d) : [];
     var mine = ss.some(function (s) { return s.Naam === me; });
-    var closed = inM && notesOn(d).some(function (n) { return n.Type !== 'afwezig' && /clos|dicht|gesloten/i.test(n.Tekst); });
+    var closed = false, dst = inM ? dayState(d) : null;
     var cols = Array.from(new Set(ss.map(function (s) { return role(s.Rol).Kleur; }))).slice(0, 4);
-    var std = inM && stdDicht(d);
-    h += '<button class="mday ' + (mine ? 'me ' : '') + (d === td ? 'tdy ' : '') + (std || closed ? 'dicht ' : '') + (inM ? '' : 'opacity-0 pointer-events-none') + '" onclick="jumpWeek(\'' + d + '\')"' + (std || closed ? ' title="Winkel dicht"' : '') + '>' +
+    var std = inM && dst.closed;
+    h += '<button class="mday ' + (mine ? 'me ' : '') + (d === td ? 'tdy ' : '') + (std || closed ? 'dicht ' : '') + (S.monthEdit ? 'medit ' : '') + (inM ? '' : 'opacity-0 pointer-events-none') + '" onclick="' + (S.monthEdit ? 'toggleDag' : 'jumpWeek') + '(\'' + d + '\')"' + (std || closed ? ' title="Winkel dicht"' : '') + '>' +
       '<span class="num">' + pd(d).getUTCDate() + '</span>' +
       (closed ? '' : '<span class="mdots flex gap-0.5">' + cols.map(function (c) { return '<span class="w-1.5 h-1.5 rounded-full" style="background:' + esc(c) + '"></span>'; }).join('') + '</span>') +
       (ss.length ? '<span class="mcount text-[10px] text-gray-400 leading-none hidden sm:block">' + ss.length + ' ingepland</span>' : '') +
       (ss.length && !closed ? '<span class="mn">' + ss.slice().sort(function (a, b) { return S.rollen.indexOf(role(a.Rol)) - S.rollen.indexOf(role(b.Rol)); }).slice(0, 4).map(function (s) { return '<span' + (s.Naam === me ? ' class="mme"' : '') + '><i style="background:' + esc(role(s.Rol).Kleur) + '"></i>' + esc(s.Naam) + '</span>'; }).join('') + (ss.length > 4 ? '<span>+' + (ss.length - 4) + ' meer</span>' : '') + '</span>' : '') + '</button>';
   }
-  h += '</div><div class="flex items-center gap-4 mt-4 text-xs text-gray-500"><span class="flex items-center gap-1.5"><span class="w-4 h-4 rounded-full bg-black"></span>jij werkt</span><span class="flex items-center gap-1.5"><span class="font-bold text-gray-400 line-through decoration-2">12</span>winkel dicht</span><span class="hidden sm:inline">Tik op een dag voor de week</span></div></div>';
+  h += '</div><div class="flex items-center gap-4 mt-4 text-xs text-gray-500"><span class="flex items-center gap-1.5"><span class="w-4 h-4 rounded-full bg-black"></span>jij werkt</span><span class="flex items-center gap-1.5"><span class="font-bold text-gray-400 line-through decoration-2">12</span>winkel dicht</span><span class="hidden sm:inline">' + (S.monthEdit ? 'Tik op een dag om open/dicht te wisselen' : 'Tik op een dag voor de week') + '</span>' +
+    (isMgr() ? '<button class="ml-auto btn ' + (S.monthEdit ? 'btn-dark' : 'btn-light') + ' text-xs px-3 min-h-0 py-2" onclick="S.monthEdit=!S.monthEdit;renderMonth()">' + (S.monthEdit ? 'Klaar' : 'Open / dicht aanpassen') + '</button>' : '') + '</div></div>';
   $('view').innerHTML = h;
 }
 function moveMonth(n) { S.month = addM(S.month, n); renderMonth(); refresh(); }
