@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Surfcenter Team Kalender</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%23000'/><rect x='14' y='18' width='36' height='32' rx='5' fill='none' stroke='%23fff' stroke-width='4'/><path d='M14 28h36M24 12v10M40 12v10' stroke='%23fff' stroke-width='4' stroke-linecap='round'/><rect x='22' y='34' width='7' height='6' rx='1.5' fill='%23fff'/></svg>">
+  <meta name="theme-color" content="#000000">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Team">
+  <meta name="robots" content="noindex">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Poppins', sans-serif; background-color: #f3f4f6; -webkit-tap-highlight-color: transparent; }
+    .fld { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid #d1d5db; background: #fff; font-size: 16px; }
+    .fld:focus { outline: none; box-shadow: 0 0 0 2px #111827; border-color: #111827; }
+    .lbl { display: block; font-size: 13px; font-weight: 700; color: #4b5563; margin-bottom: 6px; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 10px; font-weight: 700; font-size: 14px; transition: background .15s, opacity .15s; }
+    .btn-dark { background: #000; color: #fff; } .btn-dark:hover { background: #1f2937; }
+    .btn-light { background: #fff; color: #111827; border: 1px solid #d1d5db; } .btn-light:hover { border-color: #9ca3af; }
+    .btn-ghost { color: #4b5563; } .btn-ghost:hover { background: #e5e7eb; }
+    .btn:disabled { opacity: .5; pointer-events: none; }
+    .card { background: #fff; border-radius: 16px; box-shadow: 0 10px 25px -10px rgba(0,0,0,.12); }
+    .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; background: #e5e7eb; padding: 4px; border-radius: 12px; }
+    .seg button { min-height: 38px; border-radius: 9px; font-size: 13px; font-weight: 700; color: #4b5563; }
+    .seg button.on { background: #fff; color: #111827; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+    .chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; min-height: 36px; border-radius: 999px; border: 1px solid #d1d5db; font-size: 14px; font-weight: 600; background: #fff; color: #111827; }
+    .chip.on { background: #000; color: #fff; border-color: #000; }
+    .pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; background: #f3f4f6; color: #111827; line-height: 1.5; }
+    .pill.me { background: #000; color: #fff; }
+    .pill.swap { box-shadow: inset 0 0 0 1.5px #f59e0b; }
+    .role-dot { width: 10px; height: 10px; border-radius: 999px; flex-shrink: 0; }
+    .slot { display: flex; align-items: flex-start; gap: 8px; padding: 7px 4px; border-top: 1px solid #f3f4f6; }
+    .slot:first-child { border-top: 0; }
+    .slot-role { font-size: 12px; font-weight: 600; color: #6b7280; width: 104px; flex-shrink: 0; padding-top: 5px; display: flex; gap: 6px; align-items: flex-start; line-height: 1.3; }
+    .slot-role .role-dot { margin-top: 3px; }
+    @media (min-width: 1280px) { .wk .slot { flex-direction: column; gap: 4px; padding: 6px 2px; } .wk .slot-role { width: auto; padding-top: 0; } }
+    .addbtn { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 28px; border-radius: 999px; border: 1px dashed #d1d5db; color: #9ca3af; font-size: 16px; font-weight: 700; padding: 0 8px; }
+    .addbtn:hover { border-color: #6b7280; color: #374151; }
+    .today { box-shadow: 0 0 0 2px #000, 0 10px 25px -10px rgba(0,0,0,.12); }
+    .past { opacity: .6; }
+    #sheetWrap { position: fixed; inset: 0; z-index: 50; display: none; }
+    #sheetWrap.open { display: block; }
+    #sheetBg { position: absolute; inset: 0; background: rgba(0,0,0,.45); }
+    #sheet { position: absolute; left: 0; right: 0; bottom: 0; max-height: 92vh; overflow-y: auto; background: #fff; border-radius: 20px 20px 0 0; padding: 20px 18px calc(20px + env(safe-area-inset-bottom)); animation: up .2s ease-out; }
+    @media (min-width: 640px) { #sheet { left: 50%; top: 50%; bottom: auto; transform: translate(-50%, -50%); width: 480px; border-radius: 20px; animation: none; } }
+    @keyframes up { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+    .spinner { border: 3px solid rgba(0,0,0,.1); border-left-color: #000; border-radius: 50%; width: 22px; height: 22px; animation: spin 1s linear infinite; display: inline-block; }
+    .spinner.w { border-color: rgba(255,255,255,.25); border-left-color: #fff; width: 18px; height: 18px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    #toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: #111827; color: #fff; padding: 10px 16px; border-radius: 12px; font-size: 14px; font-weight: 600; z-index: 60; display: none; max-width: 90vw; text-align: center; }
+    .pin-dot { width: 14px; height: 14px; border-radius: 999px; border: 2px solid #111827; }
+    .pin-dot.f { background: #111827; }
+    .key { height: 58px; border-radius: 14px; background: #f3f4f6; font-size: 22px; font-weight: 600; color: #111827; }
+    .key:active { background: #e5e7eb; }
+    .mday { aspect-ratio: 1 / 1; border-radius: 10px; padding: 4px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 13px; font-weight: 600; }
+    .mday:hover { background: #f3f4f6; }
+    .mday.me .num { background: #000; color: #fff; }
+    .mday .num { width: 26px; height: 26px; border-radius: 999px; display: flex; align-items: center; justify-content: center; }
+    .mday.tdy .num { box-shadow: 0 0 0 2px #000; }
+    .hidden-force { display: none !important; }
+  </style>
+</head>
+<body class="min-h-screen">
+
+<div class="w-full max-w-7xl mx-auto px-3 sm:px-5 pb-16" style="padding-top: max(12px, env(safe-area-inset-top))">
+
+  <!-- kop -->
+  <div class="bg-black rounded-2xl shadow-2xl overflow-hidden mt-1 sm:mt-4">
+    <div class="flex items-center justify-between gap-3 px-5 py-4 sm:px-7 sm:py-5">
+      <div class="flex items-center gap-4 min-w-0">
+        <img src="https://i.postimg.cc/8zK9B9HC/logo.png" alt="Surfcenter" class="w-[112px] sm:w-[150px] object-contain">
+        <div class="hidden sm:block h-8 w-px bg-white/20"></div>
+        <div class="hidden sm:block text-white font-extrabold text-lg">Team kalender</div>
+      </div>
+      <div id="who" class="flex items-center gap-2 text-white/70 text-sm"></div>
+    </div>
+  </div>
+
+  <!-- login -->
+  <div id="loginView" class="hidden max-w-md mx-auto mt-4 card p-5 sm:p-6"></div>
+
+  <!-- app -->
+  <div id="appView" class="hidden">
+    <div class="mt-3 sm:mt-4 flex flex-col sm:flex-row sm:items-center gap-3">
+      <div class="seg flex-1 sm:flex-none sm:w-[420px]" id="tabs"></div>
+      <div id="toolbar" class="flex gap-2 sm:ml-auto overflow-x-auto"></div>
+    </div>
+    <div id="swaps" class="mt-3 space-y-2"></div>
+    <div id="view" class="mt-3"></div>
+  </div>
+
+  <div id="loading" class="flex justify-center py-16"><span class="spinner"></span></div>
+</div>
+
+<div id="sheetWrap"><div id="sheetBg" onclick="closeSheet()"></div><div id="sheet"></div></div>
+<div id="toast"></div>
+
+<script>
+/* ========== config ========== */
+var API_URL = 'https://script.google.com/macros/s/AKfycbyqpL24NGOR1PZISJdqC2v9s0vALCZc_9VhlugD8eKqStjzDuVOqDxkjLQWV1mb6hrzCg/exec'; // Apps Script web-app URL (…/exec). Leeg of ?demo = demo-modus.
+var DEMO = !API_URL || /[?&]demo\b/.test(location.search);
+
+/* ========== helpers ========== */
+var DAGEN = ['zo','ma','di','wo','do','vr','za'];
+var DAGEN_LANG = ['zondag','maandag','dinsdag','woensdag','donderdag','vrijdag','zaterdag'];
+var MAANDEN = ['jan','feb','mrt','apr','mei','jun','jul','aug','sep','okt','nov','dec'];
+var MAANDEN_LANG = ['januari','februari','maart','april','mei','juni','juli','augustus','september','oktober','november','december'];
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function pd(s) { var p = s.split('-'); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); }
+function fd(d) { return d.toISOString().slice(0, 10); }
+function addD(s, n) { var d = pd(s); d.setUTCDate(d.getUTCDate() + n); return fd(d); }
+function todayStr() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function monday(s) { var d = pd(s); var w = (d.getUTCDay() + 6) % 7; return addD(s, -w); }
+function dow(s) { return pd(s).getUTCDay(); }
+function nl(s) { var d = pd(s); return DAGEN[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + MAANDEN[d.getUTCMonth()]; }
+function nlLong(s) { var d = pd(s); return DAGEN_LANG[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + MAANDEN_LANG[d.getUTCMonth()]; }
+function weekNr(s) { var d = pd(s); var day = (d.getUTCDay() + 6) % 7; d.setUTCDate(d.getUTCDate() - day + 3); var f = new Date(Date.UTC(d.getUTCFullYear(), 0, 4)); return 1 + Math.round(((d - f) / 864e5 - 3 + ((f.getUTCDay() + 6) % 7)) / 7); }
+function ym(s) { return s.slice(0, 7); }
+function monthEnd(m) { var p = m.split('-'); return fd(new Date(Date.UTC(+p[0], +p[1], 0))); }
+function addM(m, n) { var p = m.split('-'); var d = new Date(Date.UTC(+p[0], +p[1] - 1 + n, 1)); return fd(d).slice(0, 7); }
+function toast(msg) { var t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast._t); toast._t = setTimeout(function () { t.style.display = 'none'; }, 2600); }
+
+/* ========== API ========== */
+function api(action, data) {
+  data = Object.assign({ action: action, token: S.token }, data || {});
+  if (DEMO) return new Promise(function (res) { setTimeout(function () { res(Demo.call(data)); }, 120); });
+  return fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(data) })
+    .then(function (r) { return r.json(); })
+    .catch(function () { return { ok: false, error: 'Geen verbinding' }; });
+}
+function must(r) {
+  if (!r || !r.ok) {
+    if (r && r.error === 'auth') { logout(); throw new Error('Opnieuw inloggen'); }
+    throw new Error(r && r.error === 'login' ? 'Onjuiste pincode' : (r && r.error) || 'Er ging iets mis');
+  }
+  return r;
+}
+
+/* ========== state ========== */
+var S = {
+  token: localStorage.getItem('tk-token') || '',
+  me: null, team: [], teamAll: [], rollen: [], diensten: {}, notities: {}, ruil: [], icsToken: '',
+  months: {}, view: localStorage.getItem('tk-view') || 'week', week: monday(todayStr()), month: ym(todayStr()),
+  showEmpty: localStorage.getItem('tk-empty') !== '0'
+};
+
+function absorb(r) {
+  if (r.me) S.me = r.me;
+  if (r.team) S.team = r.team;
+  if (r.teamAll) S.teamAll = r.teamAll;
+  if (r.rollen) S.rollen = r.rollen.filter(function (x) { return x.Actief !== 'nee'; });
+  if (r.ruil) S.ruil = r.ruil;
+  if (r.icsToken !== undefined) S.icsToken = r.icsToken;
+  (r.diensten || []).forEach(function (s) { S.diensten[s.Id] = s; });
+  (r.notities || []).forEach(function (n) { S.notities[n.Id] = n; });
+}
+function loadMonths(list, force) {
+  var need = list.filter(function (m) { return force || !S.months[m]; });
+  if (!need.length) return Promise.resolve();
+  need.sort();
+  var from = need[0] + '-01', to = monthEnd(need[need.length - 1]);
+  return api('range', { from: from, to: to }).then(must).then(function (r) {
+    // verwijder lokaal wat in dit bereik zat (kan op de server weg zijn)
+    Object.keys(S.diensten).forEach(function (k) { var d = S.diensten[k].Datum; if (d >= from && d <= to) delete S.diensten[k]; });
+    Object.keys(S.notities).forEach(function (k) { var d = S.notities[k].Datum; if (d >= from && d <= to) delete S.notities[k]; });
+    absorb(r);
+    need.forEach(function (m) { S.months[m] = 1; });
+  });
+}
+function monthsForView() {
+  if (S.view === 'week') return [ym(S.week), ym(addD(S.week, 6))];
+  if (S.view === 'maand') return [S.month];
+  if (S.view === 'mijn') { var m = ym(todayStr()); return [m, addM(m, 1), addM(m, 2)]; }
+  return [];
+}
+function refresh(force) {
+  return loadMonths(Array.from(new Set(monthsForView())), force).then(render).catch(function (e) { toast(e.message); });
+}
+function role(id) { return S.rollen.filter(function (r) { return r.Id === id; })[0] || { Id: id, Naam: id, Kort: id, Kleur: '#e5e7eb' }; }
+function shiftsOn(d) { return Object.values(S.diensten).filter(function (s) { return s.Datum === d; }); }
+function notesOn(d) { return Object.values(S.notities).filter(function (n) { return n.Datum === d; }); }
+function openSwapFor(id) { return S.ruil.filter(function (r) { return r.DienstId === id && r.Status === 'open'; })[0]; }
+function isMgr() { return S.me && S.me.manager; }
+
+/* ========== login ========== */
+var L = { naam: '', pin: '' };
+function showLogin() {
+  $('loading').classList.add('hidden'); $('appView').classList.add('hidden'); $('loginView').classList.remove('hidden');
+  $('who').innerHTML = '';
+  $('loginView').innerHTML = '<div class="flex justify-center py-6"><span class="spinner"></span></div>';
+  api('team').then(must).then(function (r) { L.team = r.team; renderLogin(); }).catch(function (e) {
+    $('loginView').innerHTML = '<p class="text-center text-sm text-red-600">' + esc(e.message) + '</p>';
+  });
+}
+function renderLogin() {
+  var v = $('loginView');
+  if (!L.naam) {
+    v.innerHTML = '<h1 class="text-xl font-extrabold text-gray-900">Wie ben je?</h1>' +
+      '<p class="text-sm text-gray-500 mt-1 mb-4">Kies je naam om je rooster te zien.</p>' +
+      '<div class="grid grid-cols-2 gap-2">' + L.team.map(function (n) {
+        return '<button class="btn btn-light text-[15px]" onclick="pickName(\'' + esc(n).replace(/'/g, '&#39;') + '\')">' + esc(n) + '</button>';
+      }).join('') + '</div>' +
+      (DEMO ? '<p class="text-xs text-gray-400 mt-4 text-center">Demo-modus · pincode 1234 · Jelle = manager</p>' : '');
+    return;
+  }
+  var dots = ''; for (var i = 0; i < 4; i++) dots += '<span class="pin-dot' + (i < L.pin.length ? ' f' : '') + '"></span>';
+  var keys = [1, 2, 3, 4, 5, 6, 7, 8, 9, 'x', 0, '<'].map(function (k) {
+    if (k === 'x') return '<button class="key text-sm text-gray-500" onclick="pickName(\'\')">Terug</button>';
+    if (k === '<') return '<button class="key" onclick="pinKey(-1)" aria-label="Wissen">⌫</button>';
+    return '<button class="key" onclick="pinKey(' + k + ')">' + k + '</button>';
+  }).join('');
+  v.innerHTML = '<h1 class="text-xl font-extrabold text-gray-900 text-center">Hoi ' + esc(L.naam) + '</h1>' +
+    '<p class="text-sm text-gray-500 mt-1 text-center">Voer je pincode in</p>' +
+    '<div class="flex justify-center gap-4 my-6" id="pinDots">' + dots + '</div>' +
+    '<p id="pinErr" class="text-center text-sm text-red-600 h-5 -mt-3 mb-2"></p>' +
+    '<div class="grid grid-cols-3 gap-2 max-w-[280px] mx-auto">' + keys + '</div>' +
+    '<p class="text-xs text-gray-400 text-center mt-5">Pincode vergeten? Vraag het je manager.</p>';
+}
+function pickName(n) { L.naam = n; L.pin = ''; renderLogin(); }
+function pinKey(k) {
+  if (L.busy) return;
+  if (k === -1) L.pin = L.pin.slice(0, -1); else if (L.pin.length < 4) L.pin += k;
+  renderLogin();
+  if (L.pin.length === 4) {
+    L.busy = true;
+    api('login', { naam: L.naam, pin: L.pin }).then(must).then(function (r) {
+      S.token = r.token; localStorage.setItem('tk-token', r.token); S.me = r.me; L.busy = false; boot();
+    }).catch(function (e) { L.busy = false; L.pin = ''; renderLogin(); $('pinErr').textContent = e.message; });
+  }
+}
+document.addEventListener('keydown', function (e) {
+  if ($('loginView').classList.contains('hidden') || !L.naam) return;
+  if (/^\d$/.test(e.key)) pinKey(+e.key); else if (e.key === 'Backspace') pinKey(-1);
+});
+function logout() {
+  S.token = ''; localStorage.removeItem('tk-token'); S.months = {}; S.diensten = {}; S.notities = {}; L.naam = ''; L.pin = '';
+  closeSheet(); showLogin();
+}
+
+/* ========== boot ========== */
+function boot() {
+  $('loginView').classList.add('hidden'); $('loading').classList.remove('hidden');
+  var h = parseHash();
+  if (h.week) { S.week = monday(h.week); S.view = 'week'; }
+  loadMonths(Array.from(new Set(monthsForView())), true).then(function () {
+    $('loading').classList.add('hidden'); $('appView').classList.remove('hidden');
+    render();
+    if (h.ruil) { history.replaceState(null, '', location.pathname + location.search); openSwapRequest(h.ruil); }
+  }).catch(function (e) { if (S.token) { $('loading').innerHTML = '<p class="text-sm text-red-600">' + esc(e.message) + '</p>'; } });
+}
+function parseHash() { var o = {}; location.hash.replace(/^#/, '').split('&').forEach(function (p) { var kv = p.split('='); if (kv[0]) o[kv[0]] = decodeURIComponent(kv[1] || ''); }); return o; }
+window.addEventListener('hashchange', function () { if (S.me) { var h = parseHash(); if (h.ruil) openSwapRequest(h.ruil); } });
+
+/* ========== render ========== */
+function render() {
+  $('who').innerHTML = '<span class="hidden sm:inline">' + esc(S.me.naam) + (isMgr() ? ' · manager' : '') + '</span>' +
+    '<button class="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold" onclick="openProfile()" title="Profiel">' + esc(S.me.naam.charAt(0)) + '</button>';
+  var tabs = [['week', 'Week'], ['mijn', '<span class="sm:hidden">Mijn</span><span class="hidden sm:inline">Mijn diensten</span>'], ['maand', 'Maand']];
+  if (isMgr()) tabs.push(['team', 'Team']);
+  $('tabs').innerHTML = tabs.map(function (t) { return '<button class="' + (S.view === t[0] ? 'on' : '') + '" onclick="setView(\'' + t[0] + '\')">' + t[1] + '</button>'; }).join('');
+  renderToolbar(); renderSwaps();
+  ({ week: renderWeek, mijn: renderMine, maand: renderMonth, team: renderTeam })[S.view]();
+}
+function setView(v) { S.view = v; localStorage.setItem('tk-view', v); render(); refresh(); }
+
+function renderToolbar() {
+  var t = '';
+  if (S.view === 'week' && isMgr()) {
+    t = '<button class="btn btn-light whitespace-nowrap" onclick="openNote()">+ Notitie</button>' +
+      '<button class="btn btn-light whitespace-nowrap" onclick="copyWeek()">Kopieer naar volgende week</button>' +
+      '<button class="btn btn-dark whitespace-nowrap" onclick="openMailWeek()">Rooster mailen</button>';
+  }
+  $('toolbar').innerHTML = t;
+}
+
+function renderSwaps() {
+  var me = S.me.naam;
+  var forMe = S.ruil.filter(function (r) { return r.Status === 'open' && r.Van !== me && (r.Naar === me || r.Naar === '*') && r.dienst; });
+  var mine = S.ruil.filter(function (r) { return r.Status === 'open' && r.Van === me && r.dienst; });
+  var h = '';
+  forMe.forEach(function (r) {
+    h += '<div class="card p-4 border-l-4 border-amber-400 flex flex-col sm:flex-row sm:items-center gap-3">' +
+      '<div class="flex-1 text-sm"><div class="font-bold text-gray-900">' + esc(r.Van) + (r.TerugDienstId ? ' wil ruilen' : (r.Naar === '*' ? ' zoekt iemand' : ' vraagt of jij kunt')) + '</div>' +
+      '<div class="text-gray-600">' + esc(nlLong(r.dienst.Datum)) + ' · ' + esc(role(r.dienst.Rol).Naam) + (r.dienst.Notitie ? ' (' + esc(r.dienst.Notitie) + ')' : '') + '</div>' +
+      (r.terug ? '<div class="text-gray-600">In ruil voor jouw ' + esc(nl(r.terug.Datum)) + ' · ' + esc(role(r.terug.Rol).Kort) + '</div>' : '') +
+      (r.Bericht ? '<div class="text-gray-500 italic mt-1">“' + esc(r.Bericht) + '”</div>' : '') + '</div>' +
+      '<div class="flex gap-2"><button class="btn btn-light flex-1" onclick="respond(\'' + r.Id + '\',false)">' + (r.Naar === '*' ? 'Kan niet' : 'Weigeren') + '</button>' +
+      '<button class="btn btn-dark flex-1" onclick="respond(\'' + r.Id + '\',true)">Ik neem hem</button></div></div>';
+  });
+  mine.forEach(function (r) {
+    h += '<div class="card p-4 flex items-center gap-3"><div class="flex-1 text-sm"><div class="font-bold text-gray-900">Wacht op ' + (r.Naar === '*' ? 'een collega' : esc(r.Naar)) + '</div>' +
+      '<div class="text-gray-600">' + esc(nlLong(r.dienst.Datum)) + ' · ' + esc(role(r.dienst.Rol).Naam) + '</div></div>' +
+      '<button class="btn btn-ghost text-sm" onclick="cancelSwap(\'' + r.Id + '\')">Intrekken</button></div>';
+  });
+  $('swaps').innerHTML = h;
+}
+
+/* ---- week ---- */
+function renderWeek() {
+  var w = S.week, end = addD(w, 6), td = todayStr();
+  var head = '<div class="flex items-center gap-2 mb-3">' +
+    '<button class="btn btn-light w-11 px-0" onclick="moveWeek(-1)" aria-label="Vorige week">‹</button>' +
+    '<div class="flex-1 text-center"><div class="font-extrabold text-gray-900">Week ' + weekNr(w) + '</div>' +
+    '<div class="text-xs text-gray-500">' + pd(w).getUTCDate() + ' ' + MAANDEN[pd(w).getUTCMonth()] + ' – ' + pd(end).getUTCDate() + ' ' + MAANDEN[pd(end).getUTCMonth()] + ' ' + pd(end).getUTCFullYear() + '</div></div>' +
+    '<button class="btn btn-light w-11 px-0" onclick="moveWeek(1)" aria-label="Volgende week">›</button>' +
+    (monday(td) !== w ? '<button class="btn btn-ghost text-sm" onclick="goToday()">Vandaag</button>' : '') + '</div>';
+  if (isMgr()) head += '<label class="flex items-center gap-2 text-xs text-gray-500 mb-3 justify-end"><input type="checkbox" ' + (S.showEmpty ? 'checked' : '') + ' onchange="toggleEmpty(this.checked)" class="accent-black"> Lege rollen tonen</label>';
+  var days = [];
+  for (var i = 0; i < 7; i++) days.push(addD(w, i));
+  var cards = days.map(function (d) { return dayCard(d, td); }).join('');
+  $('view').innerHTML = head + '<div class="wk grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-3 xl:gap-2">' + cards + '</div>';
+  if (window.innerWidth < 768 && !S._scrolled) {
+    S._scrolled = 1; var el = document.getElementById('d-' + td); if (el) setTimeout(function () { el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 50);
+  }
+}
+function dayCard(d, td) {
+  var shifts = shiftsOn(d), notes = notesOn(d), me = S.me.naam;
+  var closed = notes.some(function (n) { return n.Type !== 'afwezig' && /clos|dicht|gesloten/i.test(n.Tekst); });
+  var h = '<div id="d-' + d + '" class="card p-3 scroll-mt-3 ' + (d === td ? 'today ' : '') + (d < td ? 'past' : '') + '">' +
+    '<div class="flex flex-wrap items-baseline justify-between gap-x-2 px-1 mb-1"><div class="font-extrabold text-gray-900 capitalize">' + DAGEN_LANG[dow(d)] + '</div>' +
+    '<div class="text-sm text-gray-500 font-semibold">' + pd(d).getUTCDate() + ' ' + MAANDEN[pd(d).getUTCMonth()] + '</div></div>';
+  notes.filter(function (n) { return n.Type !== 'afwezig'; }).forEach(function (n) {
+    h += '<button class="w-full text-left text-xs font-bold rounded-lg px-2 py-1.5 mb-1 ' + (closed ? 'bg-gray-900 text-white' : 'bg-amber-100 text-amber-900') + '" ' + (isMgr() ? 'onclick="openNote(\'' + n.Id + '\')"' : '') + '>' + esc(n.Tekst) + '</button>';
+  });
+  var abs = notes.filter(function (n) { return n.Type === 'afwezig'; });
+  if (abs.length) h += '<div class="text-xs text-gray-500 px-1 mb-1">Afwezig: ' + abs.map(function (n) {
+    var can = isMgr() || n.Naam === me;
+    return can ? '<button class="underline decoration-dotted" onclick="openNote(\'' + n.Id + '\')">' + esc(n.Naam || n.Tekst) + '</button>' : esc(n.Naam || n.Tekst);
+  }).join(', ') + '</div>';
+  var rows = '';
+  S.rollen.forEach(function (r) {
+    var ss = shifts.filter(function (s) { return s.Rol === r.Id; });
+    if (!ss.length && !(isMgr() && S.showEmpty && !closed)) return;
+    rows += '<div class="slot"><div class="slot-role"><span class="role-dot" style="background:' + esc(r.Kleur) + '"></span><span>' + esc(r.Kort || r.Naam) + '</span></div><div class="flex flex-wrap gap-1.5 flex-1">' +
+      ss.map(function (s) {
+        var sw = openSwapFor(s.Id);
+        var cls = 'pill' + (s.Naam === me ? ' me' : '') + (sw ? ' swap' : '');
+        var click = (s.Naam === me || isMgr()) ? ' onclick="openShift(\'' + s.Id + '\')"' : '';
+        return '<button class="' + cls + '"' + click + ' title="' + esc(r.Naam) + '">' + esc(s.Naam) + (s.Notitie ? '<span class="opacity-60 font-normal text-xs">' + esc(s.Notitie) + '</span>' : '') + (sw ? ' <span title="Ruilverzoek open">⇄</span>' : '') + '</button>';
+      }).join('') +
+      (isMgr() ? '<button class="addbtn" onclick="openNew(\'' + d + '\',\'' + r.Id + '\')" aria-label="Toevoegen">+</button>' : '') +
+      '</div></div>';
+  });
+  // diensten met een onbekende/inactieve rol
+  shifts.filter(function (s) { return !S.rollen.some(function (r) { return r.Id === s.Rol; }); }).forEach(function (s) {
+    rows += '<div class="slot"><div class="slot-role">' + esc(s.Rol) + '</div><div><button class="pill' + (s.Naam === me ? ' me' : '') + '" onclick="openShift(\'' + s.Id + '\')">' + esc(s.Naam) + '</button></div></div>';
+  });
+  if (!rows) rows = '<div class="text-sm text-gray-400 px-1 py-2">' + (closed ? '' : 'Niemand ingepland') + '</div>';
+  return h + '<div>' + rows + '</div></div>';
+}
+function moveWeek(n) { S.week = addD(S.week, 7 * n); S._scrolled = 1; renderWeek(); refresh(); }
+function goToday() { S.week = monday(todayStr()); S._scrolled = 0; renderWeek(); refresh(); }
+function toggleEmpty(v) { S.showEmpty = v; localStorage.setItem('tk-empty', v ? '1' : '0'); renderWeek(); }
+
+/* ---- mijn ---- */
+function renderMine() {
+  var td = todayStr(), me = S.me.naam;
+  var mine = Object.values(S.diensten).filter(function (s) { return s.Naam === me && s.Datum >= td; }).sort(function (a, b) { return a.Datum < b.Datum ? -1 : 1; });
+  var abs = Object.values(S.notities).filter(function (n) { return n.Type === 'afwezig' && n.Naam === me && n.Datum >= td; }).sort(function (a, b) { return a.Datum < b.Datum ? -1 : 1; });
+  var h = '<div class="grid lg:grid-cols-3 gap-3"><div class="lg:col-span-2 card p-4 sm:p-5">' +
+    '<div class="flex items-center justify-between mb-2"><h2 class="text-lg font-extrabold text-gray-900">Mijn diensten</h2><span class="text-xs text-gray-400">komende 3 maanden</span></div>';
+  if (!mine.length) h += '<p class="text-sm text-gray-500 py-6 text-center">Je staat nog niet ingepland.</p>';
+  var lastW = '';
+  mine.forEach(function (s) {
+    var w = weekNr(s.Datum);
+    if (w !== lastW) { h += '<div class="text-xs font-bold text-gray-400 uppercase tracking-wide mt-4 mb-1">Week ' + w + '</div>'; lastW = w; }
+    var r = role(s.Rol), sw = openSwapFor(s.Id);
+    h += '<button class="w-full flex items-center gap-3 py-3 border-t border-gray-100 text-left" onclick="openShift(\'' + s.Id + '\')">' +
+      '<div class="w-12 text-center shrink-0"><div class="text-xs text-gray-500 uppercase font-bold">' + DAGEN[dow(s.Datum)] + '</div><div class="text-xl font-extrabold text-gray-900 leading-tight">' + pd(s.Datum).getUTCDate() + '</div></div>' +
+      '<div class="flex-1 min-w-0"><div class="font-semibold text-gray-900 flex items-center gap-2"><span class="role-dot" style="background:' + esc(r.Kleur) + '"></span>' + esc(r.Naam) + '</div>' +
+      '<div class="text-sm text-gray-500">' + MAANDEN_LANG[pd(s.Datum).getUTCMonth()] + (s.Notitie ? ' · ' + esc(s.Notitie) : '') + (sw ? ' · <span class="text-amber-600 font-semibold">ruilverzoek open</span>' : '') + '</div></div>' +
+      '<span class="text-sm font-bold text-gray-900 shrink-0">Ruilen ›</span></button>';
+  });
+  h += '</div><div class="space-y-3">';
+  h += '<div class="card p-4 sm:p-5"><h3 class="font-extrabold text-gray-900">In je agenda</h3><p class="text-sm text-gray-500 mt-1 mb-3">Je diensten automatisch in je telefoon-agenda, altijd up-to-date.</p>' +
+    '<div class="grid gap-2"><a class="btn btn-dark" href="' + esc(icsUrl(true)) + '">iPhone / Mac agenda</a>' +
+    '<a class="btn btn-light" target="_blank" rel="noopener" href="' + esc(googleCalUrl()) + '">Google Agenda</a>' +
+    '<button class="btn btn-ghost text-sm" onclick="copyIcs()">Link kopiëren (Outlook)</button>' +
+    '<button class="btn btn-ghost text-sm" onclick="downloadIcs()">Download .ics</button></div></div>';
+  h += '<div class="card p-4 sm:p-5"><div class="flex items-center justify-between"><h3 class="font-extrabold text-gray-900">Afwezig</h3><button class="btn btn-light text-sm" onclick="openAbsence()">+ Melden</button></div>' +
+    (abs.length ? '<div class="mt-2">' + abs.map(function (n) { return '<button class="w-full flex justify-between py-2 border-t border-gray-100 text-sm" onclick="openNote(\'' + n.Id + '\')"><span class="font-semibold">' + esc(nl(n.Datum)) + '</span><span class="text-gray-500 truncate ml-3">' + esc(n.Tekst) + '</span></button>'; }).join('') + '</div>'
+      : '<p class="text-sm text-gray-500 mt-1">Vakantie of vrij? Meld het hier, je manager krijgt een mail.</p>') + '</div>';
+  h += '</div></div>';
+  $('view').innerHTML = h;
+}
+
+/* ---- maand ---- */
+function renderMonth() {
+  var m = S.month, first = m + '-01', td = todayStr(), me = S.me.naam;
+  var p = m.split('-');
+  var start = monday(first), end = monthEnd(m);
+  var h = '<div class="card p-4 sm:p-5 max-w-3xl mx-auto"><div class="flex items-center gap-2 mb-3">' +
+    '<button class="btn btn-light w-11 px-0" onclick="moveMonth(-1)">‹</button><div class="flex-1 text-center font-extrabold text-gray-900 capitalize">' + MAANDEN_LANG[+p[1] - 1] + ' ' + p[0] + '</div>' +
+    '<button class="btn btn-light w-11 px-0" onclick="moveMonth(1)">›</button></div>' +
+    '<div class="grid grid-cols-7 text-center text-xs font-bold text-gray-400 mb-1">' + ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'].map(function (x) { return '<div>' + x + '</div>'; }).join('') + '</div><div class="grid grid-cols-7 gap-1">';
+  for (var d = start; d <= end || dow(d) !== 1; d = addD(d, 1)) {
+    if (d > end && dow(d) === 1) break;
+    var inM = ym(d) === m;
+    var ss = inM ? shiftsOn(d) : [];
+    var mine = ss.some(function (s) { return s.Naam === me; });
+    var closed = inM && notesOn(d).some(function (n) { return n.Type !== 'afwezig' && /clos|dicht|gesloten/i.test(n.Tekst); });
+    var cols = Array.from(new Set(ss.map(function (s) { return role(s.Rol).Kleur; }))).slice(0, 4);
+    h += '<button class="mday ' + (mine ? 'me ' : '') + (d === td ? 'tdy ' : '') + (inM ? '' : 'opacity-0 pointer-events-none') + '" onclick="jumpWeek(\'' + d + '\')">' +
+      '<span class="num">' + pd(d).getUTCDate() + '</span>' +
+      (closed ? '<span class="text-[9px] font-bold text-gray-400 leading-none">dicht</span>' : '<span class="flex gap-0.5">' + cols.map(function (c) { return '<span class="w-1.5 h-1.5 rounded-full" style="background:' + esc(c) + '"></span>'; }).join('') + '</span>') +
+      (ss.length ? '<span class="text-[10px] text-gray-400 leading-none hidden sm:block">' + ss.length + ' ingepland</span>' : '') + '</button>';
+  }
+  h += '</div><div class="flex items-center gap-4 mt-4 text-xs text-gray-500"><span class="flex items-center gap-1.5"><span class="w-4 h-4 rounded-full bg-black"></span>jij werkt</span><span>Tik op een dag voor de week</span></div></div>';
+  $('view').innerHTML = h;
+}
+function moveMonth(n) { S.month = addM(S.month, n); renderMonth(); refresh(); }
+function jumpWeek(d) { S.week = monday(d); S._scrolled = 0; setView('week'); }
+
+/* ---- team (manager) ---- */
+function renderTeam() {
+  var team = S.teamAll.length ? S.teamAll : S.team;
+  var h = '<div class="grid lg:grid-cols-2 gap-3"><div class="card p-4 sm:p-5"><div class="flex items-center justify-between mb-2"><h2 class="text-lg font-extrabold text-gray-900">Team</h2><button class="btn btn-light text-sm" onclick="openMember()">+ Persoon</button></div>';
+  team.forEach(function (m) {
+    h += '<button class="w-full flex items-center gap-3 py-3 border-t border-gray-100 text-left ' + (m.Actief ? '' : 'opacity-50') + '" onclick="openMember(\'' + esc(m.Naam) + '\')">' +
+      '<span class="w-9 h-9 rounded-full bg-gray-100 flex items-center justify-center font-bold">' + esc(m.Naam.charAt(0)) + '</span>' +
+      '<div class="flex-1 min-w-0"><div class="font-semibold text-gray-900">' + esc(m.Naam) + (m.Manager ? ' <span class="text-xs font-bold bg-black text-white rounded px-1.5 py-0.5 ml-1">manager</span>' : '') + (m.Actief ? '' : ' <span class="text-xs text-gray-400">(inactief)</span>') + '</div>' +
+      '<div class="text-sm truncate ' + (m.Email ? 'text-gray-500' : 'text-amber-600') + '">' + (m.Email ? esc(m.Email) : 'geen e-mail – krijgt geen mails') + '</div></div>' +
+      '<span class="text-sm text-gray-400 font-mono">' + esc(m.Pin || '') + '</span></button>';
+  });
+  h += '</div><div class="card p-4 sm:p-5"><div class="flex items-center justify-between mb-2"><h2 class="text-lg font-extrabold text-gray-900">Rollen</h2><button class="btn btn-light text-sm" onclick="openRole()">+ Rol</button></div>';
+  S.rollen.forEach(function (r) {
+    h += '<button class="w-full flex items-center gap-3 py-3 border-t border-gray-100 text-left" onclick="openRole(\'' + esc(r.Id) + '\')"><span class="w-5 h-5 rounded-full" style="background:' + esc(r.Kleur) + '"></span>' +
+      '<div class="flex-1"><div class="font-semibold text-gray-900">' + esc(r.Naam) + '</div><div class="text-sm text-gray-500">Kort: ' + esc(r.Kort) + '</div></div><span class="text-sm text-gray-400">' + esc(r.Volgorde) + '</span></button>';
+  });
+  h += '</div></div>';
+  $('view').innerHTML = h;
+}
+
+/* ========== sheet ========== */
+function openSheet(html) { $('sheet').innerHTML = html; $('sheetWrap').classList.add('open'); document.body.style.overflow = 'hidden'; }
+function closeSheet() { $('sheetWrap').classList.remove('open'); document.body.style.overflow = ''; }
+function sheetHead(title, sub) {
+  return '<div class="flex items-start gap-3 mb-4"><div class="flex-1"><h2 class="text-lg font-extrabold text-gray-900">' + title + '</h2>' + (sub ? '<p class="text-sm text-gray-500">' + sub + '</p>' : '') + '</div>' +
+    '<button class="w-10 h-10 -mt-1 -mr-1 rounded-full hover:bg-gray-100 text-2xl text-gray-500" onclick="closeSheet()" aria-label="Sluiten">×</button></div>';
+}
+function busy(btn, on) { if (!btn) return; if (on) { btn._h = btn.innerHTML; btn.innerHTML = '<span class="spinner w"></span>'; btn.disabled = true; } else { btn.innerHTML = btn._h; btn.disabled = false; } }
+function act(btn, promise, okMsg) {
+  busy(btn, true);
+  return promise.then(must).then(function (r) { busy(btn, false); if (okMsg) toast(okMsg); return r; })
+    .catch(function (e) { busy(btn, false); toast(e.message); throw e; });
+}
+
+/* ---- dienst openen ---- */
+function openShift(id) {
+  var s = S.diensten[id]; if (!s) return;
+  var me = S.me.naam, r = role(s.Rol), sw = openSwapFor(id);
+  var h = sheetHead(esc(r.Naam), esc(nlLong(s.Datum)) + ' · ' + esc(s.Naam) + (s.Notitie ? ' · ' + esc(s.Notitie) : ''));
+  if (sw) {
+    h += '<div class="rounded-xl bg-amber-50 text-amber-900 text-sm p-3 mb-3">Ruilverzoek open – wacht op ' + (sw.Naar === '*' ? 'een collega' : esc(sw.Naar)) + '.</div>' +
+      '<button class="btn btn-light w-full mb-2" onclick="cancelSwap(\'' + sw.Id + '\')">Verzoek intrekken</button>';
+  } else if (s.Naam === me || isMgr()) {
+    h += '<button class="btn btn-dark w-full mb-2" onclick="openSwapForm(\'' + id + '\')">⇄ Ruilen of weggeven</button>';
+  }
+  if (isMgr()) h += editShiftForm(s);
+  openSheet(h);
+}
+function nameChips(sel, multi) {
+  var team = S.team.filter(function (m) { return m.Actief !== false; });
+  return '<div class="flex flex-wrap gap-2" data-multi="' + (multi ? 1 : 0) + '" id="nameChips">' + team.map(function (m) {
+    return '<button type="button" class="chip' + (sel.indexOf(m.Naam) >= 0 ? ' on' : '') + '" data-n="' + esc(m.Naam) + '" onclick="chipToggle(this)">' + esc(m.Naam) + '</button>';
+  }).join('') + '</div>';
+}
+function chipToggle(b) {
+  var box = b.parentNode;
+  if (box.dataset.multi !== '1') box.querySelectorAll('.chip').forEach(function (c) { if (c !== b) c.classList.remove('on'); });
+  b.classList.toggle('on');
+  if (box.onchipchange) box.onchipchange();
+}
+function chipVals(id) { return Array.from(document.querySelectorAll('#' + (id || 'nameChips') + ' .chip.on')).map(function (c) { return c.dataset.n; }); }
+function roleSelect(sel) { return '<select id="fRol" class="fld">' + S.rollen.map(function (r) { return '<option value="' + esc(r.Id) + '"' + (r.Id === sel ? ' selected' : '') + '>' + esc(r.Naam) + '</option>'; }).join('') + '</select>'; }
+function editShiftForm(s) {
+  return '<div class="border-t border-gray-100 mt-4 pt-4 space-y-3"><div class="text-xs font-bold text-gray-400 uppercase tracking-wide">Aanpassen (manager)</div>' +
+    '<div><span class="lbl">Wie</span>' + nameChips([s.Naam], false) + '</div>' +
+    '<div class="grid grid-cols-2 gap-2"><div><label class="lbl">Datum</label><input id="fDatum" type="date" class="fld" value="' + s.Datum + '"></div><div><label class="lbl">Rol</label>' + roleSelect(s.Rol) + '</div></div>' +
+    '<div><label class="lbl">Notitie / tijd</label><input id="fNot" class="fld" maxlength="60" placeholder="bijv. vanaf 12:00" value="' + esc(s.Notitie) + '"></div>' +
+    '<div class="flex gap-2 pt-1"><button class="btn btn-light text-red-600" onclick="delShift(\'' + s.Id + '\',this)">Verwijderen</button><button class="btn btn-dark flex-1" onclick="saveShift(\'' + s.Id + '\',this)">Opslaan</button></div></div>';
+}
+function openNew(d, rol) {
+  var h = sheetHead('Inplannen', esc(nlLong(d))) +
+    '<div class="space-y-3"><div><label class="lbl">Rol</label>' + roleSelect(rol) + '</div>' +
+    '<div><span class="lbl">Wie (meerdere mogelijk)</span>' + nameChips([], true) + '</div>' +
+    '<div><label class="lbl">Notitie / tijd</label><input id="fNot" class="fld" maxlength="60" placeholder="optioneel, bijv. tot 15:00"></div>' +
+    '<input id="fDatum" type="hidden" value="' + d + '">' +
+    '<button class="btn btn-dark w-full" onclick="saveShift(\'\',this)">Inplannen</button></div>';
+  openSheet(h);
+  // afwezigen markeren
+  var abs = notesOn(d).filter(function (n) { return n.Type === 'afwezig'; }).map(function (n) { return n.Naam; });
+  document.querySelectorAll('#nameChips .chip').forEach(function (c) { if (abs.indexOf(c.dataset.n) >= 0) { c.classList.add('line-through', 'opacity-50'); c.title = 'Afwezig'; } });
+}
+function saveShift(id, btn) {
+  var names = chipVals(), d = $('fDatum').value, rol = $('fRol').value, not = $('fNot').value.trim();
+  if (!names.length) return toast('Kies wie');
+  var jobs = id ? [{ Id: id, Datum: d, Rol: rol, Naam: names[0], Notitie: not }] : names.map(function (n) { return { Datum: d, Rol: rol, Naam: n, Notitie: not }; });
+  busy(btn, true);
+  jobs.reduce(function (p, j) { return p.then(function () { return api('saveShift', { shift: j }).then(must).then(function (r) { S.diensten[r.shift.Id] = r.shift; }); }); }, Promise.resolve())
+    .then(function () { busy(btn, false); closeSheet(); render(); toast('Opgeslagen'); })
+    .catch(function (e) { busy(btn, false); toast(e.message); render(); });
+}
+function delShift(id, btn) {
+  if (!confirm('Dienst verwijderen?')) return;
+  act(btn, api('deleteShift', { id: id }), 'Verwijderd').then(function () { delete S.diensten[id]; S.ruil.forEach(function (r) { if (r.DienstId === id && r.Status === 'open') r.Status = 'vervallen'; }); closeSheet(); render(); });
+}
+
+/* ---- ruilen ---- */
+function openSwapForm(id) {
+  var s = S.diensten[id], me = S.me.naam;
+  var others = S.team.filter(function (m) { return m.Naam !== s.Naam && m.Actief !== false; });
+  var abs = notesOn(s.Datum).filter(function (n) { return n.Type === 'afwezig'; }).map(function (n) { return n.Naam; });
+  var working = shiftsOn(s.Datum).map(function (x) { return x.Naam; });
+  var h = sheetHead('Ruilen of weggeven', esc(nlLong(s.Datum)) + ' · ' + esc(role(s.Rol).Naam)) +
+    '<div class="space-y-4"><div><span class="lbl">Aan wie vraag je het?</span><div class="flex flex-wrap gap-2" id="swTo">' +
+    '<button type="button" class="chip on" data-n="*" onclick="chipToggle(this)">Iedereen</button>' +
+    others.map(function (m) {
+      var tag = abs.indexOf(m.Naam) >= 0 ? ' · afwezig' : (working.indexOf(m.Naam) >= 0 ? ' · werkt al' : '');
+      return '<button type="button" class="chip' + (tag ? ' opacity-60' : '') + '" data-n="' + esc(m.Naam) + '" onclick="chipToggle(this)">' + esc(m.Naam) + '<span class="text-xs font-normal">' + tag + '</span></button>';
+    }).join('') + '</div></div>' +
+    '<div id="swBack"></div>' +
+    '<div><label class="lbl" for="swMsg">Bericht (optioneel)</label><textarea id="swMsg" class="fld" rows="2" maxlength="300" placeholder="bijv. ik heb een bruiloft"></textarea></div>' +
+    '<button class="btn btn-dark w-full" onclick="sendSwap(\'' + id + '\',this)">Verstuur verzoek</button>' +
+    '<p class="text-xs text-gray-400 text-center">Je collega krijgt een mail. Pas als iemand accepteert wordt de dienst omgezet.</p></div>';
+  openSheet(h);
+  $('swTo').dataset.multi = '0';
+  $('swTo').onchipchange = function () {
+    var to = chipVals('swTo')[0];
+    if (!to) { document.querySelector('#swTo .chip[data-n="*"]').classList.add('on'); to = '*'; }
+    renderBackOptions(to, s);
+  };
+}
+function renderBackOptions(to, s) {
+  var box = $('swBack');
+  if (!to || to === '*') { box.innerHTML = ''; return; }
+  box.innerHTML = '<div class="text-sm text-gray-400"><span class="spinner" style="width:16px;height:16px"></span></div>';
+  var td = todayStr(), m0 = ym(td);
+  loadMonths([m0, addM(m0, 1), addM(m0, 2)]).then(function () {
+    var theirs = Object.values(S.diensten).filter(function (x) { return x.Naam === to && x.Datum >= td && x.Id !== s.Id; })
+      .sort(function (a, b) { return a.Datum < b.Datum ? -1 : 1; }).slice(0, 12);
+    box.innerHTML = '<span class="lbl">Iets terug? (optioneel)</span><div class="flex flex-wrap gap-2" id="swBackChips">' +
+      '<button type="button" class="chip on" data-n="">Nee, weggeven</button>' +
+      theirs.map(function (x) { return '<button type="button" class="chip" data-n="' + x.Id + '">' + esc(nl(x.Datum)) + ' · ' + esc(role(x.Rol).Kort) + '</button>'; }).join('') + '</div>' +
+      (theirs.length ? '<p class="text-xs text-gray-400 mt-1">Kies een dienst van ' + esc(to) + ' die jij dan overneemt.</p>' : '');
+    var bc = $('swBackChips');
+    bc.querySelectorAll('.chip').forEach(function (c) { c.onclick = function () { bc.querySelectorAll('.chip').forEach(function (x) { x.classList.remove('on'); }); c.classList.add('on'); }; });
+  });
+}
+function sendSwap(id, btn) {
+  var to = chipVals('swTo')[0] || '*';
+  var back = document.querySelector('#swBackChips .chip.on');
+  act(btn, api('requestSwap', { dienstId: id, naar: to, terugDienstId: back ? back.dataset.n : '', bericht: $('swMsg').value.trim() }),
+    to === '*' ? 'Verzoek naar iedereen gestuurd' : 'Verzoek naar ' + to + ' gestuurd')
+    .then(function (r) { r.swap.dienst = S.diensten[id]; r.swap.terug = r.swap.TerugDienstId ? S.diensten[r.swap.TerugDienstId] : null; S.ruil.push(r.swap); closeSheet(); render(); });
+}
+function respond(id, yes) {
+  var r = S.ruil.filter(function (x) { return x.Id === id; })[0];
+  if (yes && r && r.dienst && !confirm('Je neemt ' + nlLong(r.dienst.Datum) + ' (' + role(r.dienst.Rol).Naam + ') over van ' + r.Van + '. Akkoord?')) return;
+  api('respondSwap', { id: id, accept: yes }).then(must).then(function () {
+    toast(yes ? 'Geregeld! De dienst staat op jouw naam.' : 'Doorgegeven');
+    if (!yes && r && r.Naar === '*') { S.ruil = S.ruil.filter(function (x) { return x.Id !== id; }); S.hiddenSwap = 1; render(); return; }
+    return refresh(true);
+  }).catch(function (e) { toast(e.message); refresh(true); });
+}
+function cancelSwap(id) {
+  api('cancelSwap', { id: id }).then(must).then(function () {
+    S.ruil.forEach(function (r) { if (r.Id === id) r.Status = 'ingetrokken'; }); closeSheet(); render(); toast('Ingetrokken');
+  }).catch(function (e) { toast(e.message); });
+}
+function openSwapRequest(id) {
+  var r = S.ruil.filter(function (x) { return x.Id === id; })[0];
+  if (!r) return toast('Dit verzoek bestaat niet meer');
+  if (r.Status !== 'open') return toast(r.Status === 'geaccepteerd' ? 'Al geregeld door ' + r.Door : 'Dit verzoek staat niet meer open');
+  if (r.dienst) { S.week = monday(r.dienst.Datum); if (S.view !== 'week') setView('week'); else { render(); refresh(); } }
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+/* ---- notities / afwezig ---- */
+function openNote(id) {
+  var n = id ? S.notities[id] : null;
+  var mgr = isMgr();
+  var type = n ? n.Type : 'winkel';
+  var h = sheetHead(n ? 'Notitie' : 'Notitie toevoegen', '') + '<div class="space-y-3">' +
+    (mgr ? '<div class="seg" id="ntType"><button type="button" class="' + (type !== 'afwezig' ? 'on' : '') + '" data-t="winkel" onclick="ntType(this)">Winkel / event</button><button type="button" class="' + (type === 'afwezig' ? 'on' : '') + '" data-t="afwezig" onclick="ntType(this)">Afwezig</button></div>' : '') +
+    '<div id="ntWho" class="' + (type === 'afwezig' && mgr ? '' : 'hidden') + '"><span class="lbl">Wie</span>' + nameChips(n && n.Naam ? [n.Naam] : [], false) + '</div>' +
+    '<div class="grid grid-cols-2 gap-2"><div><label class="lbl">Datum</label><input id="ntD" type="date" class="fld" value="' + (n ? n.Datum : (S.view === 'week' ? (S.week <= todayStr() && todayStr() <= addD(S.week, 6) ? todayStr() : S.week) : todayStr())) + '"></div>' +
+    (n ? '' : '<div><label class="lbl">t/m (optioneel)</label><input id="ntE" type="date" class="fld"></div>') + '</div>' +
+    '<div><label class="lbl">Tekst</label><input id="ntT" class="fld" maxlength="80" placeholder="' + (type === 'afwezig' ? 'bijv. vakantie' : 'bijv. Winkel dicht / Black Friday') + '" value="' + esc(n ? n.Tekst : '') + '"></div>' +
+    '<div class="flex gap-2">' + (n ? '<button class="btn btn-light text-red-600" onclick="delNote(\'' + n.Id + '\',this)">Verwijderen</button>' : '') +
+    '<button class="btn btn-dark flex-1" onclick="saveNote(\'' + (n ? n.Id : '') + '\',this)">Opslaan</button></div></div>';
+  openSheet(h);
+  if (!mgr) $('ntWho').classList.add('hidden');
+  $('sheet').dataset.type = mgr ? type : 'afwezig';
+}
+function openAbsence() {
+  openNote();
+  $('sheet').dataset.type = 'afwezig';
+  if (isMgr()) { ntType(document.querySelector('#ntType [data-t="afwezig"]')); document.querySelector('#nameChips .chip[data-n="' + CSS.escape(S.me.naam) + '"]').classList.add('on'); }
+  $('ntT').placeholder = 'bijv. vakantie'; $('ntD').value = todayStr();
+}
+function ntType(b) {
+  document.querySelectorAll('#ntType button').forEach(function (x) { x.classList.toggle('on', x === b); });
+  $('sheet').dataset.type = b.dataset.t;
+  $('ntWho').classList.toggle('hidden', b.dataset.t !== 'afwezig');
+}
+function saveNote(id, btn) {
+  var type = $('sheet').dataset.type || 'winkel';
+  var naam = type === 'afwezig' ? (isMgr() ? chipVals()[0] : S.me.naam) : '';
+  var d = $('ntD').value, e = $('ntE') ? $('ntE').value : '', t = $('ntT').value.trim();
+  if (type === 'afwezig' && !naam) return toast('Kies wie');
+  if (!d) return toast('Kies een datum');
+  if (!t) t = type === 'afwezig' ? 'vrij' : '';
+  if (!t) return toast('Vul een tekst in');
+  var dates = [d];
+  if (e && e > d) { for (var x = addD(d, 1); x <= e && dates.length < 62; x = addD(x, 1)) dates.push(x); }
+  busy(btn, true);
+  dates.reduce(function (p, dd) {
+    return p.then(function () { return api('saveNote', { note: { Id: id || '', Datum: dd, Type: type, Naam: naam, Tekst: t } }).then(must).then(function (r) { S.notities[r.note.Id] = r.note; }); });
+  }, Promise.resolve()).then(function () { busy(btn, false); closeSheet(); render(); toast('Opgeslagen'); })
+    .catch(function (er) { busy(btn, false); toast(er.message); });
+}
+function delNote(id, btn) {
+  act(btn, api('deleteNote', { id: id }), 'Verwijderd').then(function () { delete S.notities[id]; closeSheet(); render(); });
+}
+
+/* ---- week kopiëren / mailen ---- */
+function copyWeek() {
+  var to = addD(S.week, 7);
+  if (!confirm('Alle diensten van week ' + weekNr(S.week) + ' kopiëren naar week ' + weekNr(to) + '?\nBestaande diensten blijven staan.')) return;
+  api('copyWeek', { from: S.week, to: to }).then(must).then(function (r) {
+    toast(r.copied + ' diensten gekopieerd'); S.week = to; S.months = {}; refresh(true);
+  }).catch(function (e) { toast(e.message); });
+}
+function openMailWeek() {
+  var withMail = S.team.filter(function (m) { return m.Email; }).length;
+  var h = sheetHead('Rooster mailen', 'Week ' + weekNr(S.week) + ' · ' + nl(S.week) + ' – ' + nl(addD(S.week, 6))) +
+    '<div class="space-y-3"><p class="text-sm text-gray-600">Iedereen krijgt een persoonlijke mail met zijn/haar diensten van deze week en de notities.</p>' +
+    '<label class="flex items-center gap-2 text-sm"><input id="mwOnly" type="checkbox" class="accent-black w-5 h-5" checked> Alleen wie deze week werkt</label>' +
+    '<div><label class="lbl">Extra bericht (optioneel)</label><textarea id="mwMsg" class="fld" rows="3" maxlength="600"></textarea></div>' +
+    (withMail < S.team.length ? '<p class="text-xs text-amber-700 bg-amber-50 rounded-lg p-2">' + (S.team.length - withMail) + ' teamleden hebben nog geen e-mailadres (tab Team).</p>' : '') +
+    '<button class="btn btn-dark w-full" onclick="sendMailWeek(this)">Verstuur</button></div>';
+  openSheet(h);
+}
+function sendMailWeek(btn) {
+  act(btn, api('mailWeek', { from: S.week, alleenWerkenden: $('mwOnly').checked, bericht: $('mwMsg').value.trim() })).then(function (r) { toast(r.sent + ' mails verstuurd'); closeSheet(); });
+}
+
+/* ---- team / rollen bewerken ---- */
+function openMember(naam) {
+  var m = naam ? (S.teamAll.length ? S.teamAll : S.team).filter(function (x) { return x.Naam === naam; })[0] : null;
+  var h = sheetHead(m ? esc(m.Naam) : 'Nieuw teamlid', '') + '<div class="space-y-3">' +
+    '<div><label class="lbl">Naam</label><input id="mN" class="fld" value="' + esc(m ? m.Naam : '') + '"></div>' +
+    '<div><label class="lbl">E-mail</label><input id="mE" type="email" class="fld" value="' + esc(m ? m.Email : '') + '" autocomplete="off"></div>' +
+    '<div><label class="lbl">Pincode (4 cijfers)</label><input id="mP" class="fld" inputmode="numeric" maxlength="4" pattern="\\d{4}" value="' + esc(m ? m.Pin : '') + '" placeholder="' + (m ? '' : 'leeg = willekeurig') + '"></div>' +
+    '<label class="flex items-center gap-2 text-sm"><input id="mM" type="checkbox" class="accent-black w-5 h-5" ' + (m && m.Manager ? 'checked' : '') + '> Manager (mag plannen)</label>' +
+    (m ? '<label class="flex items-center gap-2 text-sm"><input id="mA" type="checkbox" class="accent-black w-5 h-5" ' + (m.Actief ? 'checked' : '') + '> Actief</label>' : '') +
+    '<button class="btn btn-dark w-full" onclick="saveMember(\'' + esc(m ? m.Naam : '') + '\',this)">Opslaan</button></div>';
+  openSheet(h);
+}
+function saveMember(orig, btn) {
+  var mem = { OrigNaam: orig, Naam: $('mN').value.trim(), Email: $('mE').value.trim(), Pin: $('mP').value.trim(), Manager: $('mM').checked, Actief: $('mA') ? $('mA').checked : true };
+  act(btn, api('saveMember', { member: mem }), 'Opgeslagen').then(function () { closeSheet(); return reloadMeta(); });
+}
+function openRole(id) {
+  var r = id ? role(id) : null;
+  var h = sheetHead(r ? 'Rol bewerken' : 'Nieuwe rol', '') + '<div class="space-y-3">' +
+    '<div><label class="lbl">Naam</label><input id="rN" class="fld" value="' + esc(r ? r.Naam : '') + '"></div>' +
+    '<div class="grid grid-cols-3 gap-2"><div class="col-span-2"><label class="lbl">Korte naam</label><input id="rK" class="fld" maxlength="16" value="' + esc(r ? r.Kort : '') + '"></div>' +
+    '<div><label class="lbl">Volgorde</label><input id="rV" class="fld" inputmode="numeric" value="' + esc(r ? r.Volgorde : S.rollen.length + 1) + '"></div></div>' +
+    '<div><label class="lbl">Kleur</label><input id="rC" type="color" class="fld h-12 p-1" value="' + esc(r ? r.Kleur : '#e5e7eb') + '"></div>' +
+    (r ? '<label class="flex items-center gap-2 text-sm"><input id="rA" type="checkbox" class="accent-black w-5 h-5" checked> Actief</label>' : '') +
+    '<button class="btn btn-dark w-full" onclick="saveRole(\'' + esc(r ? r.Id : '') + '\',this)">Opslaan</button></div>';
+  openSheet(h);
+}
+function saveRole(id, btn) {
+  var r = { Id: id, Naam: $('rN').value.trim(), Kort: $('rK').value.trim(), Volgorde: $('rV').value.trim(), Kleur: $('rC').value, Actief: $('rA') ? $('rA').checked : true };
+  act(btn, api('saveRole', { role: r }), 'Opgeslagen').then(function () { closeSheet(); return reloadMeta(); });
+}
+function reloadMeta() { S.months = {}; return refresh(true); }
+
+/* ---- profiel ---- */
+function openProfile() {
+  var m = S.team.filter(function (x) { return x.Naam === S.me.naam; })[0] || {};
+  var h = sheetHead(esc(S.me.naam), isMgr() ? 'Manager' : 'Teamlid') + '<div class="space-y-3">' +
+    '<div><label class="lbl">E-mail (voor ruilverzoeken)</label><input id="pE" type="email" class="fld" value="' + esc(m.Email || '') + '" autocomplete="email"></div>' +
+    '<div><label class="lbl">Nieuwe pincode (optioneel)</label><input id="pP" class="fld" inputmode="numeric" maxlength="4" placeholder="4 cijfers" autocomplete="off"></div>' +
+    '<button class="btn btn-dark w-full" onclick="saveProfile(this)">Opslaan</button>' +
+    '<button class="btn btn-ghost w-full" onclick="logout()">Uitloggen</button></div>';
+  openSheet(h);
+}
+function saveProfile(btn) {
+  var m = S.team.filter(function (x) { return x.Naam === S.me.naam; })[0] || {};
+  var pin = $('pP').value.trim();
+  if (pin && !/^\d{4}$/.test(pin)) return toast('Pincode moet 4 cijfers zijn');
+  act(btn, api('saveMember', { member: { Naam: S.me.naam, Email: $('pE').value.trim(), Pin: pin, Manager: m.Manager, Actief: true } }), 'Opgeslagen').then(function (r) {
+    if (r.token) { S.token = r.token; localStorage.setItem('tk-token', r.token); }
+    closeSheet(); reloadMeta();
+  });
+}
+
+/* ---- ICS ---- */
+function icsUrl(webcal) {
+  var u = DEMO ? location.origin + location.pathname + '?ics=' + S.icsToken : API_URL + '?ics=' + S.icsToken;
+  return webcal ? u.replace(/^https?:/, 'webcal:') : u;
+}
+function googleCalUrl() { return 'https://calendar.google.com/calendar/r?cid=' + encodeURIComponent(icsUrl(true)); }
+function copyIcs() { navigator.clipboard.writeText(icsUrl(false)).then(function () { toast('Link gekopieerd – voeg toe als internetagenda'); }); }
+function downloadIcs() {
+  var me = S.me.naam, td = todayStr();
+  var stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
+  var L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Surfcenter//Team Kalender//NL', 'X-WR-CALNAME:Surfcenter – ' + me];
+  Object.values(S.diensten).filter(function (s) { return s.Naam === me && s.Datum >= td; }).forEach(function (s) {
+    L.push('BEGIN:VEVENT', 'UID:' + s.Id + '@team-kalender.surf-center', 'DTSTAMP:' + stamp, 'DTSTART;VALUE=DATE:' + s.Datum.replace(/-/g, ''),
+      'DTEND;VALUE=DATE:' + addD(s.Datum, 1).replace(/-/g, ''), 'SUMMARY:Surfcenter: ' + role(s.Rol).Naam.replace(/[,;]/g, ' ') + (s.Notitie ? ' (' + s.Notitie.replace(/[,;]/g, ' ') + ')' : ''), 'TRANSP:TRANSPARENT', 'END:VEVENT');
+  });
+  L.push('END:VCALENDAR');
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([L.join('\r\n')], { type: 'text/calendar' }));
+  a.download = 'surfcenter-diensten-' + me.toLowerCase() + '.ics'; a.click();
+}
+
+/* ========== demo-backend (localStorage) ========== */
+var Demo = {
+  db: null,
+  load: function () {
+    if (this.db) return this.db;
+    var raw = localStorage.getItem('tk-demo');
+    if (raw) return (this.db = JSON.parse(raw));
+    var uid = function () { return Math.random().toString(36).slice(2, 14); };
+    var db = { team: [], rollen: [], diensten: [], notities: [], ruil: [] };
+    ['Jelle', 'Rein', 'Mark', 'Jasper', 'Gijs', 'Tjerk', 'Femke', 'Mats'].forEach(function (n) {
+      db.team.push({ Naam: n, Email: n.toLowerCase() + '@voorbeeld.nl', Pin: '1234', Manager: n === 'Jelle', Actief: true, IcsToken: uid() });
+    });
+    [['commercial', 'Commercial Stonedam', 'Commercial', '#fde68a'], ['shop', 'Shop & fulfilment', 'Shop', '#bae6fd'], ['cs', 'Info@ / CS Stonedam', 'CS Stonedam', '#bbf7d0'],
+      ['csremote', 'Info@ / CS Remote', 'CS Remote', '#d9f99d'], ['ess', 'ESS / Projecten', 'ESS / Proj', '#e9d5ff'], ['bcommercial', 'Backup Commercial', 'Backup Comm.', '#fed7aa'],
+      ['bshop', 'Backup Shop', 'Backup Shop', '#c7d2fe'], ['rcommercial', 'Remote Commercial / Trengo', 'Remote Comm.', '#fecdd3'], ['rkam', 'Remote KAM / Website', 'Remote KAM', '#e5e7eb']]
+      .forEach(function (r, i) { db.rollen.push({ Id: r[0], Naam: r[1], Kort: r[2], Kleur: r[3], Volgorde: String(i + 1), Actief: 'ja' }); });
+    (window.DEMO_SEED || { shifts: [], notes: [] }).shifts.forEach(function (s) { db.diensten.push({ Id: uid(), Datum: s.datum, Rol: s.rol, Naam: s.naam, Notitie: s.notitie || '' }); });
+    (window.DEMO_SEED || { shifts: [], notes: [] }).notes.forEach(function (n) { db.notities.push({ Id: uid(), Datum: n.datum, Type: n.type, Naam: n.naam || '', Tekst: n.tekst }); });
+    return (this.db = db);
+  },
+  save: function () { localStorage.setItem('tk-demo', JSON.stringify(this.db)); },
+  call: function (q) {
+    var db = this.load(), self = this;
+    var uid = function () { return Math.random().toString(36).slice(2, 14); };
+    var auth = function () { var m = db.team.filter(function (x) { return 'demo.' + x.Naam === q.token; })[0]; return m ? { naam: m.Naam, manager: !!m.Manager } : null; };
+    var me = auth();
+    if (q.action === 'team') return { ok: true, team: db.team.filter(function (m) { return m.Actief; }).map(function (m) { return m.Naam; }) };
+    if (q.action === 'login') { var m = db.team.filter(function (x) { return x.Naam === q.naam; })[0]; return m && m.Pin === q.pin ? { ok: true, token: 'demo.' + m.Naam, me: { naam: m.Naam, manager: !!m.Manager } } : { ok: false, error: 'login' }; }
+    if (!me) return { ok: false, error: 'auth' };
+    var mail = function (to, subj, body) { console.log('[demo-mail] aan ' + to + ': ' + subj + '\n' + body); };
+    var find = function (arr, id) { return arr.filter(function (x) { return x.Id === id; })[0]; };
+    try {
+      var out = (function () {
+        switch (q.action) {
+          case 'range': case 'bootstrap':
+            var byId = {}; db.diensten.forEach(function (s) { byId[s.Id] = s; });
+            var mt = db.team.filter(function (x) { return x.Naam === me.naam; })[0];
+            return {
+              me: me, rollen: db.rollen, icsToken: mt.IcsToken,
+              team: db.team.filter(function (m) { return m.Actief; }).map(function (m) { return (me.manager || m.Naam === me.naam) ? m : { Naam: m.Naam, Manager: m.Manager, Actief: m.Actief }; }),
+              teamAll: me.manager ? db.team : undefined,
+              diensten: db.diensten.filter(function (s) { return s.Datum >= q.from && s.Datum <= q.to; }),
+              notities: db.notities.filter(function (n) { return n.Datum >= q.from && n.Datum <= q.to; }),
+              ruil: db.ruil.map(function (r) { return Object.assign({}, r, { dienst: byId[r.DienstId] || null, terug: byId[r.TerugDienstId] || null }); })
+            };
+          case 'saveShift':
+            if (!me.manager) throw 'Alleen voor de manager';
+            var s = Object.assign({}, q.shift);
+            if (s.Id) Object.assign(find(db.diensten, s.Id), s); else { s.Id = uid(); db.diensten.push(s); }
+            return { shift: find(db.diensten, s.Id) };
+          case 'deleteShift':
+            if (!me.manager) throw 'Alleen voor de manager';
+            db.diensten = db.diensten.filter(function (x) { return x.Id !== q.id; }); return {};
+          case 'saveNote':
+            var n = Object.assign({}, q.note);
+            if (!me.manager && (n.Type !== 'afwezig' || n.Naam !== me.naam)) throw 'Geen rechten';
+            if (n.Id) Object.assign(find(db.notities, n.Id), n); else { n.Id = uid(); db.notities.push(n); }
+            return { note: find(db.notities, n.Id) };
+          case 'deleteNote':
+            db.notities = db.notities.filter(function (x) { return x.Id !== q.id; }); return {};
+          case 'requestSwap':
+            var d = find(db.diensten, q.dienstId);
+            if (d.Naam !== me.naam && !me.manager) throw 'Dit is niet jouw dienst';
+            if (db.ruil.some(function (r) { return r.DienstId === d.Id && r.Status === 'open'; })) throw 'Er loopt al een ruilverzoek voor deze dienst';
+            var r = { Id: uid(), DienstId: d.Id, Van: d.Naam, Naar: q.naar, TerugDienstId: q.terugDienstId || '', Bericht: q.bericht || '', Status: 'open', Aangemaakt: new Date().toISOString() };
+            db.ruil.push(r); mail_demo(q.naar, 'Ruilverzoek ' + d.Datum, d.Naam + ' zoekt iemand');
+            return { swap: r };
+          case 'respondSwap':
+            var rr = find(db.ruil, q.id);
+            if (!rr || rr.Status !== 'open') throw 'Dit verzoek staat niet meer open';
+            if (rr.Van === me.naam) throw 'Je kunt je eigen verzoek niet accepteren';
+            if (!q.accept) { if (rr.Naar !== '*') rr.Status = 'geweigerd'; return {}; }
+            find(db.diensten, rr.DienstId).Naam = me.naam;
+            if (rr.TerugDienstId) { var t = find(db.diensten, rr.TerugDienstId); if (t && t.Naam === me.naam) t.Naam = rr.Van; }
+            rr.Status = 'geaccepteerd'; rr.Door = me.naam; rr.Beantwoord = new Date().toISOString();
+            mail_demo(rr.Van, 'Geregeld', me.naam + ' neemt over');
+            return {};
+          case 'cancelSwap':
+            var rc = find(db.ruil, q.id); if (rc && rc.Status === 'open') rc.Status = 'ingetrokken'; return {};
+          case 'copyWeek':
+            var diff = Math.round((pd(q.to) - pd(q.from)) / 864e5), end = addD(q.from, 6), cnt = 0;
+            var ex = {}; db.diensten.forEach(function (x) { ex[x.Datum + x.Rol + x.Naam] = 1; });
+            db.diensten.filter(function (x) { return x.Datum >= q.from && x.Datum <= end; }).forEach(function (x) {
+              var nd = addD(x.Datum, diff); if (ex[nd + x.Rol + x.Naam]) return;
+              db.diensten.push({ Id: uid(), Datum: nd, Rol: x.Rol, Naam: x.Naam, Notitie: x.Notitie }); cnt++;
+            });
+            return { copied: cnt };
+          case 'mailWeek': return { sent: db.team.filter(function (m) { return m.Email; }).length };
+          case 'saveMember':
+            var mm = q.member, cur = db.team.filter(function (x) { return x.Naam === (mm.OrigNaam || mm.Naam); })[0];
+            if (!me.manager && mm.Naam !== me.naam) throw 'Geen rechten';
+            if (cur) { cur.Email = mm.Email; if (mm.Pin) cur.Pin = mm.Pin; if (me.manager) { cur.Manager = mm.Manager; cur.Actief = mm.Actief; cur.Naam = mm.Naam || cur.Naam; } }
+            else db.team.push({ Naam: mm.Naam, Email: mm.Email, Pin: mm.Pin || '1234', Manager: mm.Manager, Actief: true, IcsToken: uid() });
+            return { member: mm, token: mm.Naam === me.naam ? 'demo.' + mm.Naam : undefined };
+          case 'saveRole':
+            var ro = q.role;
+            if (ro.Id && find(db.rollen, ro.Id)) Object.assign(find(db.rollen, ro.Id), ro, { Actief: ro.Actief === false ? 'nee' : 'ja' });
+            else { ro.Id = uid(); ro.Actief = 'ja'; db.rollen.push(ro); }
+            db.rollen.sort(function (a, b) { return a.Volgorde - b.Volgorde; });
+            return { role: ro };
+        }
+        throw 'unknown_action';
+      })();
+      self.save(); out.ok = true; return JSON.parse(JSON.stringify(out));
+    } catch (e) { return { ok: false, error: String(e) }; }
+    function mail_demo(to, s, b) { mail(to, s, b); }
+  }
+};
+
+/* ========== start ========== */
+(function start() {
+  if (DEMO && /[?&]reset\b/.test(location.search)) localStorage.removeItem('tk-demo');
+  if (S.token) boot(); else showLogin();
+})();
+</script>
