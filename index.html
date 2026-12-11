@@ -103,7 +103,16 @@
     .mday .num { width: 26px; height: 26px; border-radius: 999px; display: flex; align-items: center; justify-content: center; }
     .mday.tdy .num { box-shadow: 0 0 0 2px #000; }
     .mday .mn { display: none; }
-    @media (min-width: 900px) { .mday { aspect-ratio: 5 / 4; align-items: stretch; padding: 6px; text-align: left; } .mday .num { align-self: flex-start; } .mday .mdots, .mday .mcount { display: none !important; } .mday .mn { display: flex; flex-direction: column; gap: 2px; text-align: left; font-size: 11px; font-weight: 500; color: #4b5563; line-height: 1.25; overflow: hidden; } .mday .mn span { display: flex; align-items: center; gap: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .mday .mn i { width: 6px; height: 6px; border-radius: 99px; flex-shrink: 0; } .mday .mn .mme { font-weight: 700; color: #000; } }
+    .mday.abs { background: #ffedd5; } .mday.abs.pend { background: repeating-linear-gradient(135deg, #fff7ed 0 6px, #ffedd5 6px 12px); }
+    .mday.abs:hover { background: #fed7aa; } .mday.abs.sel { background: #eef4fe; }
+    .mday .mabs { width: 18px; height: 3px; border-radius: 99px; background: #f97316; }
+    .mday .mabs.pend { background: #fdba74; }
+    .mday .ma { display: none; }
+    .mday .mnt { width: 6px; height: 6px; border-radius: 99px; background: #f59e0b; }
+    .mday .mnl { display: none; }
+    @media (min-width: 900px) { .mday .mnt { display: none; } .mday .mnl { display: flex; flex-direction: column; gap: 2px; text-align: left; } .mday .mnl span { font-size: 11px; font-weight: 600; color: #92400e; background: #fffbeb; border-radius: 5px; padding: 1px 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.35; } }
+    @media (min-width: 900px) { .mday .mabs { display: none; } .mday .ma { display: flex; flex-direction: column; gap: 1px; font-size: 11px; font-weight: 600; color: #c2410c; line-height: 1.25; text-align: left; overflow: hidden; } .mday .ma span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
+    @media (min-width: 900px) { .mday { aspect-ratio: 5 / 4; align-items: stretch; padding: 6px; text-align: left; } .mday .num { align-self: center; } .mday .mdots, .mday .mcount { display: none !important; } .mday .mn { display: flex; flex-direction: column; gap: 2px; text-align: left; font-size: 11px; font-weight: 500; color: #4b5563; line-height: 1.25; overflow: hidden; } .mday .mn span { display: flex; align-items: center; gap: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .mday .mn i { width: 6px; height: 6px; border-radius: 99px; flex-shrink: 0; } .mday .mn .mme { font-weight: 700; color: #000; } }
     .hidden-force { display: none !important; }
     /* inloggen op laptop/desktop: één gecentreerde kaart met logo, geen losse kop */
     .lg-band { display: none; }
@@ -126,7 +135,7 @@
   <div id="hdr" class="card overflow-hidden mt-1 sm:mt-4">
     <div class="flex items-center justify-between gap-3 px-5 py-3 sm:px-7 sm:py-4">
       <div class="flex items-center gap-4 min-w-0">
-        <img src="https://i.postimg.cc/8zK9B9HC/logo.png" alt="Surfcenter" class="w-[112px] sm:w-[140px] object-contain" style="filter:invert(1)">
+        <img src="https://surf-center.github.io/all/logo.png" alt="Surfcenter" class="w-[112px] sm:w-[140px] object-contain">
         <div class="h-6 w-px bg-gray-200"></div>
         <div class="text-gray-900 font-extrabold sm:text-lg">Planning</div>
       </div>
@@ -271,7 +280,7 @@ function isMgr() { return S.me && S.me.manager; }
 var L = { naam: '', pin: '' };
 function lgWrap(html) {
   return '<div class="lg-band items-center justify-between gap-3 px-6 py-5 border-b border-gray-100">' +
-    '<img src="https://i.postimg.cc/8zK9B9HC/logo.png" alt="Surfcenter" class="w-[120px] object-contain" style="filter:invert(1)">' +
+    '<img src="https://surf-center.github.io/all/logo.png" alt="Surfcenter" class="w-[120px] object-contain">' +
     '<span class="text-gray-900 font-extrabold">Planning</span></div>' +
     '<div class="p-5 sm:p-7">' + html + '</div>';
 }
@@ -650,16 +659,22 @@ function renderMonth() {
     var closed = false, dst = inM ? dayState(d) : null;
     var cols = Array.from(new Set(ss.map(function (s) { return role(s.Rol).Kleur; }))).slice(0, 4);
     var std = inM && dst.closed;
-    h += '<button class="mday ' + (mine ? 'me ' : '') + (d === td ? 'tdy ' : '') + (std || closed ? 'dicht ' : '') + (S.monthEdit ? 'medit ' : '') + (d === sel && !S.monthEdit ? 'sel ' : '') + (inM ? '' : 'opacity-0 pointer-events-none') + '" onclick="' + (S.monthEdit ? 'toggleDag' : 'pickMonthDay') + '(\'' + d + '\')"' + (std || closed ? ' title="Winkel dicht"' : '') + '>' +
+    var ab = inM ? notesOn(d).filter(function (n) { return n.Type === 'afwezig' && n.Status !== 'afgewezen'; }) : [];
+    var abPend = ab.some(function (n) { return n.Status === 'aangevraagd'; });
+    var nts = inM ? notesOn(d).filter(function (n) { return n.Type !== 'afwezig' && !isOpenNote(n) && !isCloseNote(n); }) : [];
+    h += '<button class="mday ' + (mine ? 'me ' : '') + (d === td ? 'tdy ' : '') + (std || closed ? 'dicht ' : '') + (S.monthEdit ? 'medit ' : '') + (d === sel && !S.monthEdit ? 'sel ' : '') + (ab.length ? 'abs ' + (abPend ? 'pend ' : '') : '') + (inM ? '' : 'opacity-0 pointer-events-none') + '" onclick="' + (S.monthEdit ? 'toggleDag' : 'pickMonthDay') + '(\'' + d + '\')"' + (std || closed ? ' title="Winkel dicht"' : '') + '>' +
       '<span class="num">' + pd(d).getUTCDate() + '</span>' +
+      (nts.length ? '<span class="mnt"></span><span class="mnl">' + nts.slice(0, 2).map(function (n) { return '<span title="' + esc(n.Tekst) + '">' + esc(n.Tekst) + '</span>'; }).join('') + '</span>' : '') +
+      (ab.length ? '<span class="mabs' + (abPend ? ' pend' : '') + '"></span><span class="ma">' + ab.slice(0, 3).map(function (n) { return '<span title="' + esc(n.Tekst + ' · ' + absLabel(n)) + '">' + esc(n.Naam) + ' afwezig' + (n.Status === 'aangevraagd' ? ' ?' : '') + '</span>'; }).join('') + (ab.length > 3 ? '<span>+' + (ab.length - 3) + '</span>' : '') + '</span>' : '') +
       (closed ? '' : '<span class="mdots flex gap-0.5">' + cols.map(function (c) { return '<span class="w-1.5 h-1.5 rounded-full" style="background:' + esc(c) + '"></span>'; }).join('') + '</span>') +
       (ss.length ? '<span class="mcount text-[10px] text-gray-400 leading-none hidden sm:block">' + ss.length + ' ingepland</span>' : '') +
       (ss.length && !closed ? '<span class="mn">' + ss.slice().sort(function (a, b) { return S.rollen.indexOf(role(a.Rol)) - S.rollen.indexOf(role(b.Rol)); }).slice(0, 4).map(function (s) { return '<span' + (s.Naam === me ? ' class="mme"' : '') + '><i style="background:' + esc(role(s.Rol).Kleur) + '"></i>' + esc(s.Naam) + '</span>'; }).join('') + (ss.length > 4 ? '<span>+' + (ss.length - 4) + ' meer</span>' : '') + '</span>' : '') + '</button>';
   }
-  h += '</div><div class="flex items-center gap-4 mt-4 text-xs text-gray-500"><span class="flex items-center gap-1.5"><span class="w-4 h-4 rounded-full bg-black"></span>jij werkt</span><span class="flex items-center gap-1.5"><span class="font-bold text-gray-400 line-through decoration-2">12</span>winkel dicht</span><span class="hidden sm:inline">' + (S.monthEdit ? 'Tik op een dag om open/dicht te wisselen' : 'Tik op een dag om hem hieronder te zien') + '</span>' +
+  h += '</div><div class="flex flex-wrap items-center gap-x-4 gap-y-2 mt-4 text-xs text-gray-500"><span class="flex items-center gap-1.5"><span class="w-4 h-4 rounded-full bg-black"></span>jij werkt</span><span class="flex items-center gap-1.5"><span class="font-bold text-gray-400 line-through decoration-2">12</span>winkel dicht</span><span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full" style="background:#f59e0b"></span>notitie</span><span class="flex items-center gap-1.5"><span class="w-4 h-4 rounded" style="background:#ffedd5"></span>afwezig</span><span class="flex items-center gap-1.5"><span class="w-4 h-4 rounded" style="background:repeating-linear-gradient(135deg,#fff7ed 0 3px,#ffedd5 3px 6px)"></span>aangevraagd</span><span class="hidden sm:inline">' + (S.monthEdit ? 'Tik op een dag om open/dicht te wisselen' : 'Tik op een dag om hem hieronder te zien') + '</span>' +
     (isMgr() ? '<button class="ml-auto btn ' + (S.monthEdit ? 'btn-dark' : 'btn-light') + ' text-xs px-3 min-h-0 py-2" onclick="S.monthEdit=!S.monthEdit;renderMonth()">' + (S.monthEdit ? 'Klaar' : 'Open / dicht aanpassen') + '</button>' : '') + '</div></div>';
   if (sel && !S.monthEdit) h += '<div class="max-w-5xl mx-auto mt-3">' + dayCard(sel, td) +
-    '<button class="block mx-auto mt-2 text-sm font-semibold text-gray-500 hover:text-gray-900" onclick="jumpWeek(\'' + sel + '\')">Bekijk week ' + weekNr(sel) + ' ›</button></div>';
+    '<div class="flex items-center justify-center gap-5 mt-2">' + (isMgr() && !S.showEmpty ? '<button class="text-sm font-semibold text-gray-500 hover:text-gray-900" onclick="openNote(null,\'winkel\',\'' + sel + '\')">+ Notitie</button>' : '') +
+    '<button class="text-sm font-semibold text-gray-500 hover:text-gray-900" onclick="jumpWeek(\'' + sel + '\')">Bekijk week ' + weekNr(sel) + ' ›</button></div></div>';
   $('view').innerHTML = h;
 }
 function pickMonthDay(d) { S.mSel = d; renderMonth(); var el = document.getElementById('d-' + d); if (el && window.innerWidth < 900) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
