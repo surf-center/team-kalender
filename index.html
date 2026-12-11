@@ -1022,12 +1022,28 @@ function openMember(naam) {
     '<div><label class="lbl">Pincode (4 cijfers)</label><input id="mP" class="fld" inputmode="numeric" maxlength="4" pattern="\\d{4}" value="' + esc(m ? m.Pin : '') + '" placeholder="' + (m ? (m.Pin ? '' : 'leeg = blijft gelijk') : 'leeg = willekeurig') + '"></div>' +
     '<label class="flex items-center gap-2 text-sm"><input id="mM" type="checkbox" class="accent-black w-5 h-5" ' + (m && m.Manager ? 'checked' : '') + '> Manager (mag plannen)</label>' +
     (m ? '<label class="flex items-center gap-2 text-sm"><input id="mA" type="checkbox" class="accent-black w-5 h-5" ' + (m.Actief ? 'checked' : '') + '> Actief</label>' : '') +
-    '<button class="btn btn-dark w-full" onclick="saveMember(\'' + esc(m ? m.Naam : '') + '\',this)">Opslaan</button></div>';
+    (m ? '' : '<label class="flex items-center gap-2 text-sm"><input id="mW" type="checkbox" class="accent-black w-5 h-5" checked> Stuur welkomstmail met login</label>') +
+    '<button class="btn btn-dark w-full" onclick="saveMember(\'' + esc(m ? m.Naam : '') + '\',this)">Opslaan</button>' +
+    (m ? '<div class="flex gap-2 pt-2 border-t border-gray-100"><button class="btn btn-light flex-1 text-sm" onclick="sendLogin(\'' + esc(m.Naam) + '\',this)">✉ Stuur inloggegevens</button>' +
+      (m.Naam !== S.me.naam ? '<button class="btn btn-light flex-1 text-sm text-red-600" onclick="deleteMember(\'' + esc(m.Naam) + '\',this)">Verwijderen</button>' : '') + '</div>' : '') +
+    '</div>';
   openSheet(h);
+}
+function sendLogin(naam, btn) {
+  var m = (S.teamAll.length ? S.teamAll : S.team).filter(function (x) { return x.Naam === naam; })[0];
+  if (m && !m.Email) { toast(naam + ' heeft nog geen e-mailadres'); return; }
+  if (!confirm('Inloggegevens (naam, pincode en link) mailen naar ' + naam + (m && m.Email ? ' (' + m.Email + ')' : '') + '?')) return;
+  act(btn, api('sendLogin', { naam: naam })).then(function (r) { toast('Verstuurd naar ' + r.mailed); });
+}
+function deleteMember(naam, btn) {
+  if (!confirm(naam + ' definitief verwijderen?\n\nToekomstige diensten en vrij-aanvragen van ' + naam + ' worden ook verwijderd (die rollen staan dan weer open). Oude diensten blijven in het rooster staan.\n\nDit kan niet ongedaan worden gemaakt.')) return;
+  act(btn, api('deleteMember', { naam: naam })).then(function (r) { toast(naam + ' verwijderd' + (r.diensten ? ' · ' + r.diensten + ' diensten vrijgegeven' : '')); closeSheet(); S.months = {}; return reloadMeta(); });
 }
 function saveMember(orig, btn) {
   var mem = { OrigNaam: orig, Naam: $('mN').value.trim(), Email: $('mE').value.trim(), Pin: $('mP').value.trim(), Manager: $('mM').checked, Actief: $('mA') ? $('mA').checked : true };
-  act(btn, api('saveMember', { member: mem }), 'Opgeslagen').then(function () { closeSheet(); return reloadMeta(); });
+  var welkom = !orig && $('mW') && $('mW').checked;
+  if (welkom && !mem.Email) { toast('Vul een e-mailadres in voor de welkomstmail'); return; }
+  act(btn, api('saveMember', { member: mem, welkom: welkom })).then(function (r) { toast(r.mailed ? 'Opgeslagen · welkomstmail naar ' + r.mailed : 'Opgeslagen'); closeSheet(); return reloadMeta(); });
 }
 function openRole(id) {
   var r = id ? role(id) : null;
@@ -1194,6 +1210,11 @@ var Demo = {
             });
             return { copied: cnt };
           case 'mailWeek': return { sent: db.team.filter(function (m) { return m.Email; }).length };
+          case 'sendLogin': return { mailed: (db.team.filter(function (x) { return x.Naam === q.naam; })[0] || {}).Email };
+          case 'deleteMember':
+            var dn = db.diensten.filter(function (x) { return x.Naam === q.naam && x.Datum >= todayStr(); }).length;
+            db.diensten = db.diensten.filter(function (x) { return !(x.Naam === q.naam && x.Datum >= todayStr()); });
+            db.team = db.team.filter(function (x) { return x.Naam !== q.naam; }); return { deleted: q.naam, diensten: dn };
           case 'saveMember':
             var mm = q.member, cur = db.team.filter(function (x) { return x.Naam === (mm.OrigNaam || mm.Naam); })[0];
             if (!me.manager && mm.Naam !== me.naam) throw 'Geen rechten';
